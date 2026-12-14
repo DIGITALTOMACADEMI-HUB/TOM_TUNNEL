@@ -52,16 +52,6 @@ else
   echo -e "  -> TOM_TUNNEL Web non installé, ignoré."
 fi
 
-
-# Update tom-quota daemon
-mkdir -p /usr/local/bin /etc/systemd/system /var/lib/tom-quota /etc/tom_tunnel/ssh_db
-wget -q -O /usr/local/bin/tom-quota-daemon.py "${SERVER_HOST}/tom_quota/tom-quota-daemon.py" || true
-wget -q -O /etc/systemd/system/tom-quota.service "${SERVER_HOST}/tom_quota/tom-quota.service" || true
-chmod +x /usr/local/bin/tom-quota-daemon.py
-systemctl daemon-reload
-systemctl restart tom-quota.service || systemctl enable --now tom-quota.service || true
-echo -e "  -> tom-quota daemon [OK]"
-
 echo -e "\n ${GR}[+] Mise à jour OTA terminée avec succès !${NC}"
 sleep 2
 menu
