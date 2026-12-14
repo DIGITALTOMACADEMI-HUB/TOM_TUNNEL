@@ -39,6 +39,15 @@ done
 sleep 1
 echo -e "${GR}[ OK ]${NC}"
 
+
+echo -ne " ${WH}▪ Arrêt du démon tom-quota...${NC}"
+systemctl stop tom-quota.service 2>/dev/null || true
+systemctl disable tom-quota.service 2>/dev/null || true
+rm -f /etc/systemd/system/tom-quota.service /usr/local/bin/tom-quota-daemon.py
+rm -rf /var/lib/tom-quota /etc/tom_tunnel/ssh_db
+systemctl daemon-reload
+echo -e "${GR}[ OK ]${NC}"
+
 echo -ne " ${WH}▪ Arrêt et neutralisation des Démons...${NC}"
 systemctl stop xray zivpn tom_tunnel_bot dropbear stunnel4 ws-dropbear ws-stunnel >/dev/null 2>&1
 systemctl disable xray zivpn tom_tunnel_bot dropbear stunnel4 ws-dropbear ws-stunnel >/dev/null 2>&1
