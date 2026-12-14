@@ -1,0 +1,16 @@
+[Unit]
+Description=TOM Tunnel SSH Quota and Login Limiter
+After=network.target ssh.service dropbear.service
+Wants=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/tom-quota-daemon.py
+Restart=always
+RestartSec=5
+User=root
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
