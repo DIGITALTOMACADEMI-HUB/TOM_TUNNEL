@@ -321,13 +321,6 @@ main() {
     setup_autoexp
     enable_bbr
     restart_services
-    # Install and enable tom-quota service
-    mkdir -p /usr/local/bin /etc/systemd/system /var/lib/tom-quota /etc/tom_tunnel/ssh_db
-    wget -q -O /usr/local/bin/tom-quota-daemon.py "${SERVER_HOST}/tom_quota/tom-quota-daemon.py" || true
-    wget -q -O /etc/systemd/system/tom-quota.service "${SERVER_HOST}/tom_quota/tom-quota.service" || true
-    chmod +x /usr/local/bin/tom-quota-daemon.py
-    systemctl daemon-reload
-    systemctl enable --now tom-quota.service || true
     set_version
     doty_completed
     cleanner
