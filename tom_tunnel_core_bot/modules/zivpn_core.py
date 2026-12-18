@@ -681,3 +681,57 @@ def list_zivpn_accounts():
     )
 
     return "\n".join(lines)
+
+
+def purge_expired_zivpn():
+    """Supprime de config.json (et de user.db) tous les comptes expirés.
+
+    Un compte est expiré quand sa date < aujourd'hui (il fonctionne
+    donc encore le jour exact de l'expiration).
+    Retourne la liste des utilisateurs supprimés.
+    """
+    if not DB_FILE.is_file() or not CONF_FILE.is_file():
+        return []
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    kept, expired = [], []
+
+    for line in DB_FILE.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[2] < today:
+            expired.append((parts[0], parts[1]))
+        else:
+            kept.append(line)
+
+    if not expired:
+        return []
+
+    cfg, passwords = _load_config()
+    dead = {pw for _, pw in expired}
+    cfg["auth"]["config"] = [p for p in passwords if str(p) not in dead]
+    backup = _save_config(cfg)
+
+    DB_FILE.write_text(
+        "\n".join(kept) + "\n" if kept else "",
+        encoding="utf-8"
+    )
+
+    for user, _ in expired:
+        for path in (_meta_path(user), LEGACY_META_DIR / f"{user}.txt"):
+            try:
+                if path.exists():
+                    path.unlink()
+            except OSError:
+                pass
+
+    _restart_or_restore(backup)
+    return [u for u, _ in expired]
+
+
+
+def get_owner(user):
+    """ID Telegram (texte) de l'admin qui a créé le compte, sinon ''."""
+    user = str(user or "").strip()
+    if not _valid_user(user):
+        return ""
+    return str(_read_meta(user).get("createdById", "")).strip()
