@@ -736,3 +736,12 @@ def unlock_ssh_account(user):
         f"🔓 <b>Compte "
         f"<code>{_esc(user)}</code> déverrouillé.</b>"
     )
+
+
+def get_owner(user):
+    """ID Telegram (texte) de l'admin qui a créé le compte, sinon ''."""
+    user = str(user or "").strip()
+    if not _valid_user(user):
+        return ""
+    data = _read_account(user) or {}
+    return str(data.get("createdById", "")).strip()
