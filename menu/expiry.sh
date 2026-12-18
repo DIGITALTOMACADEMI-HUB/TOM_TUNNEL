@@ -5,7 +5,7 @@
 set -euo pipefail
 
 CONFIG="/etc/xray/config.json"
-ZIVPN_DB="/etc/zivpn/user.txt"   # adjust if different
+ZIVPN_DB="/etc/zivpn/user.db"
 ZIVPN_CFG="/etc/zivpn/config.json"
 LOG="/var/log/tom_tunnel_expiry.log"
 today=$(date +"%Y-%m-%d")
@@ -108,21 +108,25 @@ remove_expired_ssh() {
 remove_expired_zivpn() {
     log "Checking ZIVPN accounts"
     [[ ! -f "$ZIVPN_DB" ]] && { log "ZIVPN DB not found"; return; }
-    local changed=0
+    ensure_jq
+    local changed=0 tmp
+    tmp=$(mktemp)
     while read -r user pass exp rest; do
         [[ -z "$user" || -z "$exp" ]] && continue
         local exp_ts
         exp_ts=$(date -d "$exp" +%s 2>/dev/null || echo 0)
         if (( exp_ts < today_ts )); then
             log "Removing expired ZIVPN user: $user"
-            sed -i "/^$user /d" "$ZIVPN_DB"
             if [[ -f "$ZIVPN_CFG" ]]; then
-                # Remove password entry carefully
-                sed -i "/\"$pass\"/d" "$ZIVPN_CFG" || true
+                jq --arg p "$pass" '.auth.config |= map(select(. != $p))' \
+                    "$ZIVPN_CFG" > "$tmp" && cat "$tmp" > "$ZIVPN_CFG"
             fi
+            sed -i "/^$user /d" "$ZIVPN_DB"
+            rm -f "/etc/tom_tunnel_bot/zivpn_accounts/$user.txt"
             changed=1
         fi
-    done < "$ZIVPN_DB"
+    done < <(cat "$ZIVPN_DB")
+    rm -f "$tmp"
 
     if (( changed )); then
         systemctl restart zivpn 2>/dev/null || true
