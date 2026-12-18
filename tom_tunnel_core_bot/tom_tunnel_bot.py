@@ -129,6 +129,56 @@ def _safe(v):
     return html.escape(str(v or ""), quote=False)
 
 
+# ───────────────────────── CLOISONNEMENT DES COMPTES ─────────────────────────
+# L'administrateur principal (config.json -> "super_admin") voit tous les comptes.
+# Les autres (délégués et super admins promus) ne voient / ne gèrent que les
+# comptes qu'ils ont créés eux-mêmes. Les comptes sans propriétaire connu
+# (créés avant ce correctif ou via le menu du serveur) restent réservés au principal.
+
+def _is_main(user_id):
+    try:
+        return int(user_id) == int(admin_core.get_config().get("super_admin"))
+    except (TypeError, ValueError):
+        return False
+
+
+def _owner(proto, user):
+    try:
+        if proto == "ssh":
+            return ssh_core.get_owner(user)
+        if proto == "zivpn":
+            return zivpn_core.get_owner(user)
+        return xray_core.get_owner(proto, user)
+    except Exception:
+        return ""
+
+
+def _can_access(user_id, proto, user):
+    if _is_main(user_id):
+        return True
+    owner = _owner(proto, user)
+    return bool(owner) and owner == str(user_id)
+
+
+def _visible(user_id, proto, users):
+    if _is_main(user_id):
+        return list(users)
+    return [u for u in users if _can_access(user_id, proto, u)]
+
+
+def _not_found(proto, user):
+    return f"❌ Compte {proto.upper()} <code>{_safe(user)}</code> introuvable."
+
+
+def _guard(m, proto, user):
+    """Retourne True (et répond « introuvable ») si le compte n'est pas à cet admin."""
+    if _can_access(m.from_user.id, proto, user):
+        return False
+    bot.send_message(m.chat.id, _not_found(proto, user), parse_mode="HTML",
+                     reply_markup=home_markup(m.chat.id))
+    return True
+
+
 # ───────────────────────── STYLE DES MENUS ─────────────────────────
 
 def home_markup(user_id=None):
@@ -283,7 +333,10 @@ def renew_ssh(c):
 
 
 def _ssh_renew_user(m):
-    _ask(m.chat.id, "⏳ <b>Jours à ajouter :</b>", _ssh_renew_days, (m.text or "").strip())
+    user = (m.text or "").strip()
+    if _guard(m, "ssh", user):
+        return
+    _ask(m.chat.id, "⏳ <b>Jours à ajouter :</b>", _ssh_renew_days, user)
 
 
 def _ssh_renew_days(m, user):
@@ -299,7 +352,10 @@ def del_ssh(c):
 
 
 def _ssh_delete(m):
-    _result(m, ssh_core.delete_ssh_account((m.text or "").strip()))
+    user = (m.text or "").strip()
+    if _guard(m, "ssh", user):
+        return
+    _result(m, ssh_core.delete_ssh_account(user))
 
 
 @bot.callback_query_handler(func=lambda c: c.data in {"lock_ssh", "unlock_ssh"})
@@ -312,6 +368,8 @@ def lock_ssh(c):
 
 def _ssh_lock(m, action):
     user = (m.text or "").strip()
+    if _guard(m, "ssh", user):
+        return
     result = ssh_core.lock_ssh_account(user) if action == "lock_ssh" else ssh_core.unlock_ssh_account(user)
     _result(m, result)
 
@@ -320,7 +378,7 @@ def _ssh_lock(m, action):
 def list_ssh(c):
     if not is_admin(c.from_user.id):
         return
-    users = ssh_core.get_ssh_usernames()
+    users = _visible(c.from_user.id, "ssh", ssh_core.get_ssh_usernames())
     m = InlineKeyboardMarkup(row_width=1)
     for user in users:
         m.add(B(f"👤 {user}", callback_data=f"view_ssh_{user}"))
@@ -333,7 +391,10 @@ def view_ssh(c):
     if not is_admin(c.from_user.id):
         return
     user = c.data[len("view_ssh_"):]
-    ok, text = ssh_core.get_ssh_account_details(user)
+    if _can_access(c.from_user.id, "ssh", user):
+        ok, text = ssh_core.get_ssh_account_details(user)
+    else:
+        text = _not_found("ssh", user)
     m = InlineKeyboardMarkup()
     m.row(B("🔙 Liste", callback_data="list_ssh"),
           B("🏠 Accueil", callback_data="action_home"))
@@ -376,7 +437,10 @@ def renew_xray(c):
 
 
 def _xray_renew_user(m, proto):
-    _ask(m.chat.id, "⏳ <b>Jours à ajouter :</b>", _xray_renew_days, proto, (m.text or "").strip())
+    user = (m.text or "").strip()
+    if _guard(m, proto, user):
+        return
+    _ask(m.chat.id, "⏳ <b>Jours à ajouter :</b>", _xray_renew_days, proto, user)
 
 
 def _xray_renew_days(m, proto, user):
@@ -393,7 +457,10 @@ def del_xray(c):
 
 
 def _xray_delete(m, proto):
-    _result(m, xray_core.delete_xray_account(proto, (m.text or "").strip()))
+    user = (m.text or "").strip()
+    if _guard(m, proto, user):
+        return
+    _result(m, xray_core.delete_xray_account(proto, user))
 
 
 @bot.callback_query_handler(func=lambda c: c.data in {"list_vless", "list_vmess", "list_trojan", "list_socks"})
@@ -401,7 +468,7 @@ def list_xray(c):
     if not is_admin(c.from_user.id):
         return
     proto = _proto_from_callback(c)
-    users = xray_core.get_xray_usernames(proto)
+    users = _visible(c.from_user.id, proto, xray_core.get_xray_usernames(proto))
     m = InlineKeyboardMarkup(row_width=1)
     for user in users:
         m.add(B(f"👤 {user}", callback_data=f"view_{proto}_{user}"))
@@ -414,7 +481,10 @@ def view_xray(c):
     if not is_admin(c.from_user.id):
         return
     _, proto, user = c.data.split("_", 2)
-    ok, text = xray_core.get_xray_account_details(proto, user)
+    if _can_access(c.from_user.id, proto, user):
+        ok, text = xray_core.get_xray_account_details(proto, user)
+    else:
+        text = _not_found(proto, user)
     m = InlineKeyboardMarkup()
     m.row(B("🔙 Liste", callback_data=f"list_{proto}"),
           B("🏠 Accueil", callback_data="action_home"))
@@ -452,7 +522,10 @@ def renew_zivpn(c):
 
 
 def _z_renew_user(m):
-    _ask(m.chat.id, "⏳ <b>Jours à ajouter :</b>", _z_renew_days, (m.text or "").strip())
+    user = (m.text or "").strip()
+    if _guard(m, "zivpn", user):
+        return
+    _ask(m.chat.id, "⏳ <b>Jours à ajouter :</b>", _z_renew_days, user)
 
 
 def _z_renew_days(m, user):
@@ -468,14 +541,17 @@ def del_zivpn(c):
 
 
 def _z_delete(m):
-    _result(m, zivpn_core.delete_zivpn_account((m.text or "").strip()))
+    user = (m.text or "").strip()
+    if _guard(m, "zivpn", user):
+        return
+    _result(m, zivpn_core.delete_zivpn_account(user))
 
 
 @bot.callback_query_handler(func=lambda c: c.data == "list_zivpn")
 def list_zivpn(c):
     if not is_admin(c.from_user.id):
         return
-    users = zivpn_core.get_zivpn_usernames()
+    users = _visible(c.from_user.id, "zivpn", zivpn_core.get_zivpn_usernames())
     m = InlineKeyboardMarkup(row_width=1)
     for user in users:
         m.add(B(f"👤 {user}", callback_data=f"view_zivpn_{user}"))
@@ -488,7 +564,10 @@ def view_zivpn(c):
     if not is_admin(c.from_user.id):
         return
     user = c.data[len("view_zivpn_"):]
-    ok, text = zivpn_core.get_zivpn_account_details(user)
+    if _can_access(c.from_user.id, "zivpn", user):
+        ok, text = zivpn_core.get_zivpn_account_details(user)
+    else:
+        text = _not_found("zivpn", user)
     m = InlineKeyboardMarkup()
     m.row(B("🔙 Liste", callback_data="list_zivpn"),
           B("🏠 Accueil", callback_data="action_home"))
@@ -540,7 +619,7 @@ def admins(c):
               B("❌ Supprimer", callback_data="req_del_admin"))
         m.row(B("👑 Promouvoir", callback_data="req_promote_admin"))
     m.row(B("🏠 Accueil", callback_data="action_home"))
-    _show(c, admin_core.list_admins(), m)
+    _show(c, admin_core.list_admins(c.from_user.id), m)
 
 
 @bot.callback_query_handler(func=lambda c: c.data == "list_admins")
@@ -549,327 +628,3 @@ def list_admins(c):
         return
     m = InlineKeyboardMarkup()
     m.add(B("🔙 Admins", callback_data="menu_admins"))
-    _show(c, admin_core.list_admins(), m)
-
-
-def _admin_id_prompt(c, prompt, handler):
-    if not is_admin(c.from_user.id):
-        return
-    _answer(c)
-    _ask(c.message.chat.id, prompt, handler, c.from_user.id)
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "req_add_admin")
-def req_add_admin(c):
-    _admin_id_prompt(c, "👤 <b>ID Telegram du nouvel admin :</b>", _process_add_admin)
-
-
-def _process_add_admin(m, requester):
-    target = (m.text or "").strip()
-    if not target.isdigit():
-        bot.send_message(m.chat.id, "❌ ID invalide.", reply_markup=home_markup(m.chat.id))
-        return
-    if admin_core.is_super_admin(requester):
-        _result(m, admin_core.approve_new_admin(int(target)))
-        return
-    cfg = admin_core.get_config()
-    super_id = cfg.get("super_admin")
-    markup = InlineKeyboardMarkup(row_width=2)
-    markup.add(B("✅ Approuver", callback_data=f"adm:add:{target}:{requester}"),
-               B("❌ Refuser", callback_data=f"adm:cancel:{target}:{requester}"))
-    bot.send_message(m.chat.id, "⏳ Demande envoyée au Super Admin.", reply_markup=home_markup(m.chat.id))
-    bot.send_message(super_id,
-                     f"⚠️ <b>DEMANDE ADMIN</b>\n\nAdmin <code>{requester}</code> demande l'ajout de <code>{target}</code>.",
-                     parse_mode="HTML", reply_markup=markup)
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "req_del_admin")
-def req_del_admin(c):
-    _admin_id_prompt(c, "👤 <b>ID Telegram à révoquer :</b>", _process_del_admin)
-
-
-def _process_del_admin(m, requester):
-    target = (m.text or "").strip()
-    if not target.isdigit():
-        bot.send_message(m.chat.id, "❌ ID invalide.", reply_markup=home_markup(m.chat.id))
-        return
-    if admin_core.is_super_admin(requester):
-        _result(m, admin_core.remove_admin(int(target)))
-        return
-    super_id = admin_core.get_config().get("super_admin")
-    markup = InlineKeyboardMarkup(row_width=2)
-    markup.add(B("✅ Révoquer", callback_data=f"adm:revoke:{target}:{requester}"),
-               B("❌ Annuler", callback_data=f"adm:cancel:{target}:{requester}"))
-    bot.send_message(m.chat.id, "⏳ Demande envoyée au Super Admin.", reply_markup=home_markup(m.chat.id))
-    bot.send_message(super_id,
-                     f"⚠️ <b>DEMANDE RÉVOCATION</b>\n\nAdmin <code>{requester}</code> demande la révocation de <code>{target}</code>.",
-                     parse_mode="HTML", reply_markup=markup)
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "req_promote_admin")
-def req_promote(c):
-    if not admin_core.is_super_admin(c.from_user.id):
-        _answer(c, "⛔ Super Admin uniquement.")
-        return
-    _answer(c)
-    _ask(c.message.chat.id, "👑 <b>ID Telegram à promouvoir :</b>", _process_promote)
-
-
-def _process_promote(m):
-    target = (m.text or "").strip()
-    _result(m, admin_core.promote_admin_to_supreme(int(target)) if target.isdigit() else (False, "❌ ID invalide."))
-
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith("adm:"))
-def admin_approval(c):
-    if not admin_core.is_super_admin(c.from_user.id):
-        _answer(c, "⛔ Super Admin uniquement.")
-        return
-    parts = c.data.split(":")
-    if len(parts) != 4:
-        _answer(c, "❌ Requête invalide.")
-        return
-    action, target, requester = parts[1], parts[2], parts[3]
-    _answer(c)
-    if action == "add":
-        result = admin_core.approve_new_admin(target)
-        text = "✅ Admin ajouté." if result[0] else f"❌ {result[1]}"
-    elif action == "revoke":
-        result = admin_core.remove_admin(target)
-        text = "✅ Admin révoqué." if result[0] else f"❌ {result[1]}"
-    else:
-        text = "ℹ️ Demande annulée."
-    try:
-        bot.edit_message_reply_markup(c.message.chat.id, c.message.message_id, reply_markup=None)
-    except Exception:
-        pass
-    bot.send_message(c.message.chat.id, text, parse_mode="HTML")
-    try:
-        bot.send_message(int(requester), text, parse_mode="HTML", reply_markup=home_markup(int(requester)))
-    except Exception:
-        pass
-
-
-# ───────────────────────── SUPER ADMIN UNIQUEMENT ─────────────────────────
-
-SUPER_ONLY = "⛔ Super Admin uniquement."
-
-
-def super_markup():
-    maint = "🔴 ON" if is_maintenance() else "🟢 OFF"
-    m = InlineKeyboardMarkup()
-    m.row(B("📢 Annonce à tous", callback_data="sa_announce"),
-          B("📩 Message direct", callback_data="sa_dm"))
-    m.row(B("📈 Statistiques", callback_data="sa_stats"),
-          B(f"🛠️ Maintenance : {maint}", callback_data="sa_maint"))
-    m.row(B("♻️ Redémarrer le bot", callback_data="sa_restart"))
-    m.row(B("🏠 Accueil", callback_data="action_home"))
-    return m
-
-
-def _super_text():
-    return (
-        "<b>⚡ ESPACE SUPER ADMIN</b>\n"
-        f"{SEP}\n"
-        "▸ Outils réservés au Super Admin :"
-    )
-
-
-def _announce_format(text):
-    return (
-        "<b>📢 ANNONCE</b>\n"
-        f"{SEP}\n"
-        f"{_safe(text)}\n"
-        f"{SEP}\n"
-        "<i>— TOM_TUNNEL</i>"
-    )
-
-
-def _broadcast(text, targets):
-    sent = failed = 0
-    for uid in targets:
-        try:
-            bot.send_message(uid, text, parse_mode="HTML")
-            sent += 1
-        except Exception:
-            failed += 1
-        time.sleep(0.05)
-    return sent, failed
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "menu_super")
-def menu_super(c):
-    if not _is_super(c.from_user.id):
-        _answer(c, SUPER_ONLY)
-        return
-    _show(c, _super_text(), super_markup())
-
-
-# --- Annonce à tous ---
-
-@bot.callback_query_handler(func=lambda c: c.data == "sa_announce")
-def sa_announce(c):
-    if not _is_super(c.from_user.id):
-        _answer(c, SUPER_ONLY)
-        return
-    _answer(c)
-    _ask(c.message.chat.id, "📢 <b>Écrivez le message d'annonce :</b>", _sa_announce_text)
-
-
-def _sa_announce_text(m):
-    if not _is_super(m.from_user.id):
-        return
-    text = (m.text or "").strip()
-    if not text:
-        bot.send_message(m.chat.id, "❌ Message vide.", reply_markup=super_markup())
-        return
-    if len(text) > 3500:
-        bot.send_message(m.chat.id, "❌ Message trop long (3500 caractères max).", reply_markup=super_markup())
-        return
-    _pending_announce[m.from_user.id] = text
-    kb = InlineKeyboardMarkup()
-    kb.row(B("✅ Envoyer", callback_data="sa_send"),
-           B("❌ Annuler", callback_data="sa_cancel"))
-    bot.send_message(
-        m.chat.id,
-        f"👁️ <b>APERÇU</b>\n{SEP}\n{_announce_format(text)}\n{SEP}\n"
-        f"👥 Destinataires : <b>{len(_recipients())}</b>",
-        parse_mode="HTML", reply_markup=kb)
-
-
-@bot.callback_query_handler(func=lambda c: c.data in {"sa_send", "sa_cancel"})
-def sa_send(c):
-    if not _is_super(c.from_user.id):
-        _answer(c, SUPER_ONLY)
-        return
-    text = _pending_announce.pop(c.from_user.id, None)
-    try:
-        bot.edit_message_reply_markup(c.message.chat.id, c.message.message_id, reply_markup=None)
-    except Exception:
-        pass
-    if c.data == "sa_cancel":
-        _answer(c, "Annulé")
-        bot.send_message(c.message.chat.id, "ℹ️ Annonce annulée.", reply_markup=super_markup())
-        return
-    if not text:
-        _answer(c, "Aucune annonce en attente.")
-        return
-    _answer(c, "📤 Envoi en cours...")
-    bot.send_message(c.message.chat.id, "⏳ <b>Envoi en cours...</b>", parse_mode="HTML")
-    sent, failed = _broadcast(_announce_format(text), _recipients())
-    bot.send_message(
-        c.message.chat.id,
-        f"✅ <b>Annonce envoyée</b>\n{SEP}\n📨 Réussis : <b>{sent}</b>\n⚠️ Échecs : <b>{failed}</b>",
-        parse_mode="HTML", reply_markup=super_markup())
-
-
-# --- Message direct ---
-
-@bot.callback_query_handler(func=lambda c: c.data == "sa_dm")
-def sa_dm(c):
-    if not _is_super(c.from_user.id):
-        _answer(c, SUPER_ONLY)
-        return
-    _answer(c)
-    _ask(c.message.chat.id, "📩 <b>ID Telegram du destinataire :</b>", _sa_dm_id)
-
-
-def _sa_dm_id(m):
-    if not _is_super(m.from_user.id):
-        return
-    target = (m.text or "").strip()
-    if not target.isdigit():
-        bot.send_message(m.chat.id, "❌ ID invalide.", reply_markup=super_markup())
-        return
-    _ask(m.chat.id, "✏️ <b>Écrivez votre message :</b>", _sa_dm_text, int(target))
-
-
-def _sa_dm_text(m, target):
-    if not _is_super(m.from_user.id):
-        return
-    text = (m.text or "").strip()
-    if not text or len(text) > 3500:
-        bot.send_message(m.chat.id, "❌ Message vide ou trop long.", reply_markup=super_markup())
-        return
-    try:
-        bot.send_message(
-            target,
-            f"<b>📩 MESSAGE DU SUPER ADMIN</b>\n{SEP}\n{_safe(text)}",
-            parse_mode="HTML")
-        bot.send_message(m.chat.id, f"✅ Message envoyé à <code>{target}</code>.",
-                         parse_mode="HTML", reply_markup=super_markup())
-    except Exception as exc:
-        bot.send_message(m.chat.id, f"❌ Échec : <code>{_safe(exc)}</code>",
-                         parse_mode="HTML", reply_markup=super_markup())
-
-
-# --- Statistiques ---
-
-def _count(fn, *args):
-    try:
-        return len(fn(*args))
-    except Exception:
-        return "?"
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "sa_stats")
-def sa_stats(c):
-    if not _is_super(c.from_user.id):
-        _answer(c, SUPER_ONLY)
-        return
-    cfg = admin_core.get_config()
-    text = (
-        "<b>📈 STATISTIQUES</b>\n"
-        f"{SEP}\n"
-        f"👥 Utilisateurs du bot : <b>{len(_recipients())}</b>\n"
-        f"👑 Super admins : <b>{len(set([cfg.get('super_admin')] + list(cfg.get('super_admins', []))) - {None})}</b>\n"
-        f"🛡️ Admins : <b>{len(cfg.get('admins', []))}</b>\n"
-        f"🛠️ Maintenance : <b>{'ON' if is_maintenance() else 'OFF'}</b>\n"
-        f"{SEP}\n"
-        f"📡 SSH : <b>{_count(ssh_core.get_ssh_usernames)}</b>\n"
-        f"📱 ZIVPN : <b>{_count(zivpn_core.get_zivpn_usernames)}</b>\n"
-        f"🛡️ VMESS : <b>{_count(xray_core.get_xray_usernames, 'vmess')}</b>\n"
-        f"🛡️ VLESS : <b>{_count(xray_core.get_xray_usernames, 'vless')}</b>\n"
-        f"🔥 TROJAN : <b>{_count(xray_core.get_xray_usernames, 'trojan')}</b>\n"
-        f"🔌 SOCKS : <b>{_count(xray_core.get_xray_usernames, 'socks')}</b>"
-    )
-    m = InlineKeyboardMarkup()
-    m.row(B("🔙 Super Admin", callback_data="menu_super"),
-          B("🏠 Accueil", callback_data="action_home"))
-    _show(c, text, m)
-
-
-# --- Mode maintenance ---
-
-@bot.callback_query_handler(func=lambda c: c.data == "sa_maint")
-def sa_maint(c):
-    if not _is_super(c.from_user.id):
-        _answer(c, SUPER_ONLY)
-        return
-    state = toggle_maintenance()
-    _answer(c, "🛠️ Maintenance activée" if state else "🟢 Maintenance désactivée")
-    _show(c, _super_text(), super_markup())
-
-
-# --- Redémarrage du bot ---
-
-@bot.callback_query_handler(func=lambda c: c.data == "sa_restart")
-def sa_restart(c):
-    if not _is_super(c.from_user.id):
-        _answer(c, SUPER_ONLY)
-        return
-    _answer(c, "♻️ Redémarrage...")
-    bot.send_message(c.message.chat.id, "♻️ <b>Redémarrage du bot...</b>", parse_mode="HTML")
-    time.sleep(1)
-    os.execv(sys.executable, [sys.executable] + sys.argv)
-
-
-@bot.message_handler(func=lambda m: True, content_types=["text"])
-def fallback(message):
-    if is_admin(message.from_user.id) and not (message.text or "").startswith("/"):
-        bot.send_message(message.chat.id, "ℹ️ Aucune action en attente.", reply_markup=home_markup(message.chat.id))
-
-
-if __name__ == "__main__":
-    log.info("TOM_TUNNEL Telegram Bot démarrage")
-    bot.infinity_polling(skip_pending=True, timeout=30, long_polling_timeout=30)
