@@ -628,3 +628,73 @@ def list_admins(c):
         return
     m = InlineKeyboardMarkup()
     m.add(B("🔙 Admins", callback_data="menu_admins"))
+
+    m.add(B("🏠 Accueil", callback_data="action_home"))
+    _show(c, admin_core.list_admins(c.from_user.id), m)
+
+
+# ───────────────────────── GESTION ADMINS (AJOUT / SUPPRESSION / PROMOTION) ─────────────────────────
+
+@bot.callback_query_handler(func=lambda c: c.data == "req_add_admin")
+def req_add_admin(c):
+    if not admin_core.is_super_admin(c.from_user.id):
+        _answer(c, "⛔ Super Admin uniquement.")
+        return
+    _answer(c)
+    _ask(c.message.chat.id, "👤 <b>ID Telegram de l'admin à ajouter :</b>", _do_add_admin)
+
+
+def _do_add_admin(m):
+    try:
+        admin_id = int((m.text or "").strip())
+        ok, msg = admin_core.approve_new_admin(admin_id)
+        _result(m, (ok, msg))
+    except ValueError:
+        bot.send_message(m.chat.id, "❌ ID invalide (doit être un nombre).", reply_markup=home_markup(m.chat.id))
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "req_del_admin")
+def req_del_admin(c):
+    if not admin_core.is_super_admin(c.from_user.id):
+        _answer(c, "⛔ Super Admin uniquement.")
+        return
+    _answer(c)
+    _ask(c.message.chat.id, "👤 <b>ID Telegram de l'admin à supprimer :</b>", _do_del_admin)
+
+
+def _do_del_admin(m):
+    try:
+        admin_id = int((m.text or "").strip())
+        ok, msg = admin_core.remove_admin(admin_id)
+        _result(m, (ok, msg))
+    except ValueError:
+        bot.send_message(m.chat.id, "❌ ID invalide.", reply_markup=home_markup(m.chat.id))
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "req_promote_admin")
+def req_promote_admin(c):
+    if not admin_core.is_super_admin(c.from_user.id):
+        _answer(c, "⛔ Super Admin uniquement.")
+        return
+    _answer(c)
+    _ask(c.message.chat.id, "👤 <b>ID Telegram de l'admin à promouvoir en Super Admin :</b>", _do_promote_admin)
+
+
+def _do_promote_admin(m):
+    try:
+        admin_id = int((m.text or "").strip())
+        ok, msg = admin_core.promote_admin_to_supreme(admin_id)
+        _result(m, (ok, msg))
+    except ValueError:
+        bot.send_message(m.chat.id, "❌ ID invalide.", reply_markup=home_markup(m.chat.id))
+
+
+# ───────────────────────── DÉMARRAGE DU BOT ─────────────────────────
+
+if __name__ == "__main__":
+    log.info("TOM_TUNNEL BOT démarré — polling en cours...")
+    try:
+        bot.infinity_polling(timeout=30, long_polling_timeout=30)
+    except Exception as e:
+        log.error("Erreur fatale polling : %s", e)
+        raise
