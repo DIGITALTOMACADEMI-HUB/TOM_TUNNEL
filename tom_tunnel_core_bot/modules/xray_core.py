@@ -332,3 +332,16 @@ def delete_xray_account(protocol, user):
             if path.exists(): path.unlink()
         except OSError: pass
     return True, f"🗑️ <b>Compte {protocol.upper()} <code>{_esc(user)}</code> supprimé.</b>"
+
+
+
+def get_owner(protocol, user):
+    """ID Telegram (texte) de l'admin qui a créé le compte, sinon ''."""
+    protocol = str(protocol or "").lower().strip()
+    user = str(user or "").strip()
+    if not _valid(protocol, user):
+        return ""
+    path = _find_db(protocol, user)
+    if not path:
+        return ""
+    return str(_read_db(path).get("createdById", "")).strip()
