@@ -77,8 +77,20 @@ def is_super_admin(user_id):
     return user_id == cfg.get("super_admin") or user_id in cfg.get("super_admins", [])
 
 
-def list_admins():
+def list_admins(viewer_id=None):
     cfg = get_config()
+    # Seul l'administrateur principal voit les autres admins et leurs IDs.
+    try:
+        is_main = int(viewer_id) == cfg.get("super_admin")
+    except (TypeError, ValueError):
+        is_main = False
+    if not is_main:
+        lines = ["👑 <b>ADMINISTRATEURS</b>", ""]
+        if viewer_id is not None:
+            lines.append(f"▪️ Votre ID : <code>{viewer_id}</code>")
+        lines.append("<i>La liste des autres administrateurs est réservée "
+                     "à l'administrateur principal.</i>")
+        return "\n".join(lines)
     lines = ["👑 <b>SUPER ADMINS :</b>"]
     if cfg.get("super_admin") is not None:
         lines.append(f"<code>{cfg['super_admin']}</code>")
