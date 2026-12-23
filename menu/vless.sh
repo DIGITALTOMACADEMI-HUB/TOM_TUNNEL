@@ -114,8 +114,7 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Username        Expiry Date"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 grep -E "^#& " "/etc/xray/config.json" | awk '{print $2, $3}' | sort -u | while read -r user exp; do
-printf "${LN}┃${NC} %-18s %s
-" "$user" "$exp"
+printf "${LN}┃${NC} %-18s %s\n" "$user" "$exp"
 done
 echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} Press Enter to go back"
@@ -191,8 +190,7 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Username        Expiry Date"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 grep -E "^#& " "/etc/xray/config.json" | awk '{print $2, $3}' | sort -u | while read -r user exp; do
-printf "${LN}┃${NC} %-18s %s
-" "$user" "$exp"
+printf "${LN}┃${NC} %-18s %s\n" "$user" "$exp"
 done
 echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} Press Enter to go back"
@@ -204,16 +202,39 @@ if [[ -z $duser ]]; then
 vless_menu
 return
 fi
-exp=$(grep -wE "^#& $duser" "/etc/xray/config.json" | cut -d ' ' -f 3 | sort | uniq)
+exp=$(grep -wE "^#& $duser" "/etc/xray/config.json" | awk '{print $3}' | sort -u)
 if [[ -z "$exp" ]]; then
 echo -e "${RD} Username not found.${NC}"
 sleep 2
 vless_menu
 return
 fi
-uuid=$(grep -wE "^#& $duser" "/etc/xray/config.json" | cut -d ' ' -f 3 | sort | uniq)
-sed -i -e "/^#& $duser /d" -e "/\"email\": \"$duser\"/d" /etc/xray/config.json
+
+# Proper deletion
+sed -i "/^#& $duser /d" /etc/xray/config.json
+sed -i "/\"email\": \"$duser\"/d" /etc/xray/config.json
+
+# Basic JSON cleanup
+sed -i 's/,,/,/g' /etc/xray/config.json
+sed -i 's/,]/]/g' /etc/xray/config.json
+sed -i 's/\[,/\[/g' /etc/xray/config.json
+
 systemctl restart xray > /dev/null 2>&1
+
+# Verify
+if grep -q "\"email\": \"$duser\"" /etc/xray/config.json 2>/dev/null || grep -q "^#& $duser " /etc/xray/config.json 2>/dev/null; then
+clear
+echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
+echo -e "${LN}┃${NC} ${BG}              DELETE VLESS ACCOUNT              ${NC} ${LN}┃${NC}"
+echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
+echo -e "${RD}  [WARNING] Some entries of $duser may still exist.${NC}"
+echo -e "${RD}  Please check /etc/xray/config.json manually.${NC}"
+echo ""
+read -n 1 -s -r -p " Press any key to return..."
+vless_menu
+return
+fi
+
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}             VLESS ACCOUNT DELETED              ${NC} ${LN}┃${NC}"
@@ -235,11 +256,11 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} ${BG}               VIEW VLESS ACCOUNT               ${NC} ${LN}┃${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e " ${RD} You don't have any existing clients!${NC}"
+echo -e "${LN}┃${NC} ${RD}You have no existing clients!${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
 read -n 1 -s -r -p " Press any key to return to the menu..."
-vless
+vless_menu
 return
 fi
 clear
@@ -250,8 +271,7 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Username        Expiry Date"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 grep -E "^#& " "/etc/xray/config.json" | awk '{print $2, $3}' | sort -u | while read -r user exp; do
-printf "${LN}┃${NC} %-18s %s
-" "$user" "$exp"
+printf "${LN}┃${NC} %-18s %s\n" "$user" "$exp"
 done
 echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} Press Enter to go back"
@@ -260,123 +280,66 @@ echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━
 echo -e ""
 read -rp " Input Username : " user
 if [[ -z $user ]]; then
-vless
+vless_menu
 return
 fi
 exp=$(grep -wE "^#& $user" "/etc/xray/config.json" | awk '{print $3}' | sort -u)
 if [[ -z "$exp" ]]; then
 echo -e "${RD} Username not found.${NC}"
 sleep 2
-vless
+vless_menu
 return
 fi
-UUID=$(grep -wE "^#& $user" "/etc/xray/config.json" | awk '{print $4}' | sort -u)
-EXP=$(grep -wE "^#& $user" "/etc/xray/config.json" | awk '{print $3}' | sort -u)
-vlesslink1="vless://${UUID}@${DOMAIN}:443?path=/vless&security=tls&encryption=none&type=ws#${user}"
-vlesslink2="vless://${UUID}@${DOMAIN}:80?path=/vless&encryption=none&type=ws#${user}"
-vlesslink3="vless://${UUID}@${DOMAIN}:443?mode=gun&security=tls&encryption=none&type=grpc&serviceName=vless-grpc#${user}"
+uuid=$(grep -wE "^#& $user" /etc/xray/config.json | awk '{print $4}' | sort -u)
+export DOMAIN=$(cat /etc/xray/domain)
+vlesslink1="vless://${uuid}@${DOMAIN}:443?path=/vless&security=tls&encryption=none&type=ws#${user}"
+vlesslink2="vless://${uuid}@${DOMAIN}:80?path=/vless&encryption=none&type=ws#${user}"
+vlesslink3="vless://${uuid}@${DOMAIN}:443?mode=gun&security=tls&encryption=none&type=grpc&serviceName=vless-grpc#${user}"
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}                 VLESS ACCOUNT                  ${NC} ${LN}┃${NC}"
+echo -e "${LN}┃${NC} ${BG}              VLESS ACCOUNT DETAILS             ${NC} ${LN}┃${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} Username : ${user}"
-echo -e "${LN}┃${NC} Expired  : ${exp}"
-echo -e "${LN}┃${NC} UUID     : ${UUID}"
+echo -e "${LN}┃${NC} Username    : ${user}"
+echo -e "${LN}┃${NC} Expiry Date : ${exp}"
+echo -e "${LN}┃${NC} UUID        : ${uuid}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} TLS (443) "
+echo -e "${LN}┃${NC} TLS  : "
 echo -e "${LN}┃${NC} ${vlesslink1}"
 echo -e "${LN}┃${NC}"
-echo -e "${LN}┃${NC} NTLS (80)"
+echo -e "${LN}┃${NC} NTLS : "
 echo -e "${LN}┃${NC} ${vlesslink2}"
 echo -e "${LN}┃${NC}"
-echo -e "${LN}┃${NC} GRPC (443)"
+echo -e "${LN}┃${NC} GRPC : "
 echo -e "${LN}┃${NC} ${vlesslink3}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
 read -n 1 -s -r -p " Press any key to return to the menu..."
-vless
-}
-function vless_login() {
-echo -n > /tmp/other.txt
-data=( $(grep '^#&' /etc/xray/config.json | awk '{print $2}') )
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}             VLESS USER LOGIN LIST              ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-any_active=false
-for user in "${data[@]}"; do
-[[ -z "$user" ]] && continue
-echo -n > /tmp/ipvless.txt
-data2=( $(netstat -anp | grep ESTABLISHED | grep tcp6 | grep xray | awk '{print $5}' | cut -d: -f1 | sort -u) )
-for ip in "${data2[@]}"; do
-match=$(grep -w "$user" /var/log/xray/access.log | awk '{print $3}' | cut -d: -f1 | grep -w "$ip" | sort -u)
-if [[ "$match" == "$ip" ]]; then
-echo "$match" >> /tmp/ipvless.txt
-else
-echo "$ip" >> /tmp/other.txt
-fi
-current=$(cat /tmp/ipvless.txt)
-sed -i "/$current/d" /tmp/other.txt > /dev/null 2>&1
-done
-current=$(cat /tmp/ipvless.txt)
-if [[ -n "$current" ]]; then
-any_active=true
-echo -e "${LN}┃${NC} User : ${user}"
-nl /tmp/ipvless.txt | while read line; do
-echo -e "${LN}┃${NC}   $line"
-done
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-fi
-rm -rf /tmp/ipvless.txt
-done
-oth=$(sort -u /tmp/other.txt | nl)
-if [[ -n "$oth" ]]; then
-any_active=true
-echo -e "${LN}┃${NC} Other Connections:"
-echo "$oth" | while read line; do
-echo -e "${LN}┃${NC}   $line"
-done
-fi
-if [[ "$any_active" == false ]]; then
-echo -e "${LN}┃${NC} No active VLESS users."
-fi
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-rm -rf /tmp/other.txt
-echo ""
-read -n 1 -s -r -p " Press any key to return to the menu..."
-vless
+vless_menu
 }
 function vless_menu() {
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}                  VLESS MENU                    ${NC} ${LN}┃${NC}"
+echo -e "${LN}┃${NC} ${BG}                 VLESS MENU                     ${NC} ${LN}┃${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} [01] • Create Account      [04] • List Accounts"
-echo -e "${LN}┃${NC} [02] • Extend Account      [05] • Active Users"
-echo -e "${LN}┃${NC} [03] • Delete Account"
-echo -e "${LN}┃${NC} "
-echo -e "${LN}┃${NC} [00] • Back to Main Menu"
+echo -e "${LN}┃${NC} [1] • Add VLESS Account"
+echo -e "${LN}┃${NC} [2] • Renew VLESS Account"
+echo -e "${LN}┃${NC} [3] • Delete VLESS Account"
+echo -e "${LN}┃${NC} [4] • View VLESS Account"
+echo -e "${LN}┃${NC} [0] • Back to Main Menu"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
-read -p "  Select menu : " opt
-echo ""
-case $opt in
-1 | 01) clear ; add_vless ;;
-2 | 02) clear ; renew_vless ;;
-3 | 03) clear ; delete_vless ;;
-4 | 04) clear ; view_vless ;;
-5 | 05) clear ; vless_login ;;
-0 | 00) clear ; menu ;;
-*)
-echo -e "${RD} [ERROR] Invalid selection!${NC}"
-sleep 1
-vless_menu
-;;
+read -rp "  Select option : " opt
+case "$opt" in
+1) add_vless ;;
+2) renew_vless ;;
+3) delete_vless ;;
+4) view_vless ;;
+0|00) menu ;;
+*) vless_menu ;;
 esac
 }
 vless_menu
