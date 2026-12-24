@@ -1,9 +1,10 @@
+#!/bin/bash
 clear
-export LN='[34m'
-export BG='[44m'
-export NC='[0m'
-export GR='[32m'
-export RD='[31m'
+export LN='\e[34m'
+export BG='\e[44m'
+export NC='\e[0m'
+export GR='\e[32m'
+export RD='\e[31m'
 export DOMAIN=$(cat /etc/xray/domain);
 export PUB=$(cat /etc/slowdns/server.pub)
 export DNS=$(cat /etc/slowdns/nsdomain)
@@ -52,9 +53,7 @@ return
 fi
 useradd -e $(date -d "$DaysActive days" +"%Y-%m-%d") -s /bin/false -M "$Login"
 exp="$(chage -l $Login | grep "Account expires" | awk -F": " '{print $2}')"
-echo -e "$Pass
-$Pass
-" | passwd "$Login" &>/dev/null
+echo "$Login:$Pass" | chpasswd
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}              SSH ACCOUNT DETAILS               ${NC} ${LN}┃${NC}"
@@ -67,13 +66,13 @@ echo -e "${LN}┃${NC} Host/IP     : $MYIP"
 echo -e "${LN}┃${NC} Domain      : $DOMAIN"
 echo -e "${LN}┃${NC} NS Domain   : $DNS"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} OpenSSH      : 22"
-echo -e "${LN}┃${NC} Dropbear     : 109, 143"
+echo -e "${LN}┃${NC} OpenSSH      : 8880"
+echo -e "${LN}┃${NC} Dropbear     : 109, 8880"
 echo -e "${LN}┃${NC} Stunnel      : 447, 777"
-echo -e "${LN}┃${NC} WS NTLS      : 80, 8880"
-echo -e "${LN}┃${NC} WS TLS       : 443"
+echo -e "${LN}┃${NC} WS NTLS      : 8880"
+echo -e "${LN}┃${NC} WS TLS       : 8880"
 echo -e "${LN}┃${NC} UDPGW        : 7100–7900"
-echo -e "${LN}┃${NC} Squid        : 3128"
+echo -e "${LN}┃${NC} Squid        : 3128, 8080"
 echo -e "${LN}┃${NC} OpenVPN      : TCP 1194, SSL 2200, OHP 8000"
 echo -e "${LN}┃${NC} Slow DNS     : 22,53,5300,80,443"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
@@ -89,7 +88,7 @@ echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Payload"
 echo -e "${LN}┃${NC} GET / HTTP/1.1[crlf]Host: $DOMAIN[crlf]Upgrade: websocket[crlf][crlf]"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━🜲IMRAN_TECH━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
 read -n 1 -s -r -p "  Press any key to return to the menu..."
 ssh
@@ -213,38 +212,15 @@ read -n 1 -s -r -p "  Press any key to return to the menu..."
 ssh
 return
 fi
-
-# Kill all processes of the user (force)
-pkill -9 -u "$User" 2>/dev/null
-sleep 1
-
-# Force delete
-userdel -rf "$User" 2>/dev/null
-
-# Verify deletion
-if id "$User" &>/dev/null; then
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}              DELETE SSH ACCOUNT                ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${RD}  [ERROR] Failed to delete user '$User'!${NC}"
-echo -e "${RD}  Try manually: userdel -rf $User${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo ""
-read -n 1 -s -r -p "  Press any key to return to the menu..."
-ssh
-return
-fi
-
+pkill -u "$User" &>/dev/null
+userdel -r "$User" &>/dev/null
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}              DELETE SSH ACCOUNT                ${NC} ${LN}┃${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} Username     : $User"
-echo -e "${LN}┃${NC} Status       : ${GR}Deleted Successfully${NC}"
+echo -e "${LN}┃${NC} Status       : ${GN}Deleted Successfully${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
@@ -257,42 +233,113 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} ${BG}               SSH MEMBER LIST                  ${NC} ${LN}┃${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC}  Username          Expiry Date"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-while IFS=: read -r user _ uid _; do
-if [[ $uid -ge 1000 && "$user" != "nobody" ]]; then
-exp="$(chage -l "$user" | grep "Account expires" | awk -F": " '{print $2}')"
-printf "${LN}┃${NC}  %-18s %s\n" "$user" "$exp"
+echo -e "${LN}┃${NC} USERNAME        EXP DATE         STATUS"
+echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
+echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
+while read expired; do
+AKUN="$(echo $expired | cut -d: -f1)"
+ID="$(echo $expired | cut -d: -f3)"
+exp="$(chage -l $AKUN | grep "Account expires" | awk -F": " '{print $2}')"
+status="$(passwd -S $AKUN | awk '{print $2}' )"
+if [[ $ID -ge 1000 && "$AKUN" != "nobody" ]]; then
+if [[ "$status" = "L" ]]; then
+printf "  %-15s %-15s ${RD}LOCKED${NC}\n" "$AKUN" "$exp"
+else
+printf "  %-15s %-15s ${GN}UNLOCKED${NC}\n" "$AKUN" "$exp"
+fi
 fi
 done < /etc/passwd
+JUMLAH="$(awk -F: '$3 >= 1000 && $1 != "nobody" {print $1}' /etc/passwd | wc -l)"
+echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
+echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
+echo -e "${LN}┃${NC} Total Accounts : $JUMLAH user(s)"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
-read -n 1 -s -r -p "  Press any key to return to the menu..."
+read -n 1 -s -r -p " Press any key to return to the menu..."
 ssh
 }
-function menu_ssh() {
+active_ssh_logins() {
+clear
+echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
+echo -e "${LN}┃${NC} ${BG}          ACTIVE SSH/DROPBEAR LOGINS            ${NC} ${LN}┃${NC}"
+echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
+echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
+echo -e "${LN}┃${NC} PID     │ Username       │ IP Address"
+echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
+if [ -e "/var/log/auth.log" ]; then
+LOG="/var/log/auth.log"
+elif [ -e "/var/log/secure" ]; then
+LOG="/var/log/secure"
+else
+echo -e "${RD}  [ERROR] Log file not found!${NC}"
+echo ""
+read -n 1 -s -r -p " Press any key to return to menu..."
+ssh
+return
+fi
+found=0
+grep -i dropbear "$LOG" | grep -i "Password auth succeeded" > /tmp/login-db.txt
+for PID in $(ps aux | grep -i dropbear | awk '{print $2}'); do
+grep "dropbear\[$PID\]" /tmp/login-db.txt > /tmp/login-db-pid.txt
+if [ -s /tmp/login-db-pid.txt ]; then
+USER=$(awk '{print $10}' /tmp/login-db-pid.txt)
+IP=$(awk '{print $12}' /tmp/login-db-pid.txt)
+printf "  %-7s │ %-13s │ %s\n" "$PID" "$USER" "$IP"
+found=1
+fi
+done
+grep -i sshd "$LOG" | grep -i "Accepted password for" > /tmp/login-db.txt
+for PID in $(ps aux | grep "\[priv\]" | awk '{print $2}'); do
+grep "sshd\[$PID\]" /tmp/login-db.txt > /tmp/login-db-pid.txt
+if [ -s /tmp/login-db-pid.txt ]; then
+USER=$(awk '{print $9}' /tmp/login-db-pid.txt)
+IP=$(awk '{print $11}' /tmp/login-db-pid.txt)
+printf "  %-7s │ %-13s │ %s\n" "$PID" "$USER" "$IP"
+found=1
+fi
+done
+if [[ $found -eq 0 ]]; then
+echo -e "${RD}  [INFO] No active SSH/Dropbear users found.${NC}"
+fi
+echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
+echo -e "${LN}┃${NC} End of Active Session List"
+echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo ""
+rm -f /tmp/login-db-pid.txt /tmp/login-db.txt
+read -n 1 -s -r -p " Press any key to return to the menu..."
+ssh
+}
+function menu_ssh () {
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}                  SSH MENU                      ${NC} ${LN}┃${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} [1] • Create SSH Account"
-echo -e "${LN}┃${NC} [2] • Renew SSH Account"
-echo -e "${LN}┃${NC} [3] • Delete SSH Account"
-echo -e "${LN}┃${NC} [4] • SSH Member List"
-echo -e "${LN}┃${NC} [0] • Back to Main Menu"
+echo -e "${LN}┃${NC} [01] • Create Account     [04] • List Accounts"
+echo -e "${LN}┃${NC} [02] • Renew Account      [05] • Online Users"
+echo -e "${LN}┃${NC} [03] • Delete Account"
+echo -e "${LN}┃${NC}"
+echo -e "${LN}┃${NC} [00] • Back to Main Menu"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo ""
-read -rp "  Select option : " opt
-case "$opt" in
-1) create_ssh_account ;;
-2) renew_ssh_account ;;
-3) delete_ssh_account ;;
-4) list_ssh_members ;;
-0|00) menu ;;
-*) menu_ssh ;;
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo -e   ""
+read -p " Select an option:  " opt
+echo -e   ""
+case $opt in
+1 | 01) clear ; create_ssh_account ;;
+2 | 02) clear ; renew_ssh_account ;;
+3 | 03) clear ; delete_ssh_account ;;
+4 | 04) clear ; list_ssh_members ;;
+5 | 05) clear ; active_ssh_logins ;;
+0 | 00) clear ; menu ;;
+*)
+echo -e "${RD} [ERROR] Invalid selection!${NC}"
+sleep 1
+menu_ssh
+;;
 esac
 }
 menu_ssh
+
