@@ -109,7 +109,9 @@ server.on('connection', function(socket) {
     });
 });
 server.on("error", function(error) {
-    console.log("[SRV] Error " + error + ", this may be unrecoverable");
+    console.error("[SRV] Listener error: " + error);
+    // Exit on bind/listener failures so systemd Restart=always can recover.
+    process.exit(1);
 });
 server.on("close", function() {
     //conection closed idk, maybe i should not capture this
