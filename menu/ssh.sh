@@ -1,10 +1,9 @@
-#!/bin/bash
 clear
-export LN='\e[34m'
-export BG='\e[44m'
-export NC='\e[0m'
-export GR='\e[32m'
-export RD='\e[31m'
+export LN='[34m'
+export BG='[44m'
+export NC='[0m'
+export GR='[32m'
+export RD='[31m'
 export DOMAIN=$(cat /etc/xray/domain);
 export PUB=$(cat /etc/slowdns/server.pub)
 export DNS=$(cat /etc/slowdns/nsdomain)
@@ -53,7 +52,9 @@ return
 fi
 useradd -e $(date -d "$DaysActive days" +"%Y-%m-%d") -s /bin/false -M "$Login"
 exp="$(chage -l $Login | grep "Account expires" | awk -F": " '{print $2}')"
-echo "$Login:$Pass" | chpasswd
+echo -e "$Pass
+$Pass
+" | passwd "$Login" &>/dev/null
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}              SSH ACCOUNT DETAILS               ${NC} ${LN}┃${NC}"
@@ -66,13 +67,13 @@ echo -e "${LN}┃${NC} Host/IP     : $MYIP"
 echo -e "${LN}┃${NC} Domain      : $DOMAIN"
 echo -e "${LN}┃${NC} NS Domain   : $DNS"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} OpenSSH      : 8880"
-echo -e "${LN}┃${NC} Dropbear     : 109, 8880"
+echo -e "${LN}┃${NC} OpenSSH      : 22"
+echo -e "${LN}┃${NC} Dropbear     : 109, 143"
 echo -e "${LN}┃${NC} Stunnel      : 447, 777"
-echo -e "${LN}┃${NC} WS NTLS      : 8880"
-echo -e "${LN}┃${NC} WS TLS       : 8880"
+echo -e "${LN}┃${NC} WS NTLS      : 80, 8880"
+echo -e "${LN}┃${NC} WS TLS       : 443"
 echo -e "${LN}┃${NC} UDPGW        : 7100–7900"
-echo -e "${LN}┃${NC} Squid        : 3128, 8080"
+echo -e "${LN}┃${NC} Squid        : 3128"
 echo -e "${LN}┃${NC} OpenVPN      : TCP 1194, SSL 2200, OHP 8000"
 echo -e "${LN}┃${NC} Slow DNS     : 22,53,5300,80,443"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
@@ -88,7 +89,7 @@ echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Payload"
 echo -e "${LN}┃${NC} GET / HTTP/1.1[crlf]Host: $DOMAIN[crlf]Upgrade: websocket[crlf][crlf]"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━🜲IMRAN_TECH━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
 read -n 1 -s -r -p "  Press any key to return to the menu..."
 ssh
@@ -104,7 +105,8 @@ echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━
 while IFS=: read -r user _ uid _; do
 if [[ $uid -ge 1000 && "$user" != "nobody" ]]; then
 exp="$(chage -l "$user" | grep "Account expires" | awk -F": " '{print $2}')"
-printf "${LN}┃${NC} • %-15s %s\n" "$user" "$exp"
+printf "${LN}┃${NC} • %-15s %s
+" "$user" "$exp"
 fi
 done < /etc/passwd
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
@@ -183,7 +185,8 @@ echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━
 while IFS=: read -r user _ uid _; do
 if [[ $uid -ge 1000 && "$user" != "nobody" ]]; then
 exp="$(chage -l "$user" | grep "Account expires" | awk -F": " '{print $2}')"
-printf "${LN}┃${NC} • %-15s %s\n" "$user" "$exp"
+printf "${LN}┃${NC} • %-15s %s
+" "$user" "$exp"
 fi
 done < /etc/passwd
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
@@ -220,7 +223,7 @@ echo -e "${LN}┃${NC} ${BG}              DELETE SSH ACCOUNT                ${NC
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} Username     : $User"
-echo -e "${LN}┃${NC} Status       : ${GN}Deleted Successfully${NC}"
+echo -e "${LN}┃${NC} Status       : ${GR}Deleted Successfully${NC}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
@@ -243,9 +246,11 @@ exp="$(chage -l $AKUN | grep "Account expires" | awk -F": " '{print $2}')"
 status="$(passwd -S $AKUN | awk '{print $2}' )"
 if [[ $ID -ge 1000 && "$AKUN" != "nobody" ]]; then
 if [[ "$status" = "L" ]]; then
-printf "  %-15s %-15s ${RD}LOCKED${NC}\n" "$AKUN" "$exp"
+printf "  %-15s %-15s ${RD}LOCKED${NC}
+" "$AKUN" "$exp"
 else
-printf "  %-15s %-15s ${GN}UNLOCKED${NC}\n" "$AKUN" "$exp"
+printf "  %-15s %-15s ${GR}UNLOCKED${NC}
+" "$AKUN" "$exp"
 fi
 fi
 done < /etc/passwd
@@ -285,7 +290,8 @@ grep "dropbear\[$PID\]" /tmp/login-db.txt > /tmp/login-db-pid.txt
 if [ -s /tmp/login-db-pid.txt ]; then
 USER=$(awk '{print $10}' /tmp/login-db-pid.txt)
 IP=$(awk '{print $12}' /tmp/login-db-pid.txt)
-printf "  %-7s │ %-13s │ %s\n" "$PID" "$USER" "$IP"
+printf "  %-7s │ %-13s │ %s
+" "$PID" "$USER" "$IP"
 found=1
 fi
 done
@@ -295,7 +301,8 @@ grep "sshd\[$PID\]" /tmp/login-db.txt > /tmp/login-db-pid.txt
 if [ -s /tmp/login-db-pid.txt ]; then
 USER=$(awk '{print $9}' /tmp/login-db-pid.txt)
 IP=$(awk '{print $11}' /tmp/login-db-pid.txt)
-printf "  %-7s │ %-13s │ %s\n" "$PID" "$USER" "$IP"
+printf "  %-7s │ %-13s │ %s
+" "$PID" "$USER" "$IP"
 found=1
 fi
 done
@@ -323,7 +330,7 @@ echo -e "${LN}┃${NC} [03] • Delete Account"
 echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} [00] • Back to Main Menu"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo -e   ""
 read -p " Select an option:  " opt
 echo -e   ""
@@ -342,4 +349,3 @@ menu_ssh
 esac
 }
 menu_ssh
-
