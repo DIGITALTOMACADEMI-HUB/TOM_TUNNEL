@@ -204,8 +204,10 @@ install_menu() {
 }
 
 setup_autoreboot() {
-    grep -q "shutdown -r now" /etc/crontab || \
-    echo "0 0 * * * root /sbin/shutdown -r now" >> /etc/crontab
+    # Legacy daily reboot disabled: it caused avoidable VPN/SSH downtime.
+    if [ -f /etc/crontab ]; then
+        sed -i '\|/sbin/shutdown -r now|d; \|/sbin/reboot|d' /etc/crontab
+    fi
 }
 
 setup_autolog() {
