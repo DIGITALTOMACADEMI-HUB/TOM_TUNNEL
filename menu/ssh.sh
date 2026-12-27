@@ -1,352 +1,303 @@
 UI="/usr/local/lib/katashie-ui.sh"; [ -f "$UI" ] && source "$UI"
-[ -f "$UI" ] && k_header "KATASHIE VPN • SSH" || clear
-export LN='[34m'
-export BG='[44m'
-export NC='[0m'
-export GR='[32m'
-export RD='[31m'
-export DOMAIN=$(cat /etc/xray/domain);
-export PUB=$(cat /etc/slowdns/server.pub)
-export DNS=$(cat /etc/slowdns/nsdomain)
-export MYIP=$(wget -qO- ipv4.icanhazip.com);
-function create_ssh_account() {
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}             CREATE SSH ACCOUNT                 ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-read -p "  Enter Username          : " Login
-if [[ -z "$Login" ]]; then
-echo -e ""
-echo -e "${RD}  [ERROR] Username cannot be empty!${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to try again..."
-ssh
-return
-fi
-if id "$Login" &>/dev/null; then
-echo -e ""
-echo -e "${RD}  [ERROR] Username '$Login' already exists!${NC}"
-echo -e "${RD}  [INFO] Please choose a different username.${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to try again..."
-ssh
-return
-fi
-read -p "  Enter Password          : " Pass
-if [[ -z "$Pass" ]]; then
-echo -e ""
-echo -e "${RD}  [ERROR] Password cannot be empty!${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to try again..."
-ssh
-return
-fi
-read -p "  Account Validity (days) : " DaysActive
-if [[ -z "$DaysActive" ]]; then
-echo -e ""
-echo -e "${RD}  [ERROR] Account validity period cannot be empty!${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to try again..."
-ssh
-return
-fi
-useradd -e $(date -d "$DaysActive days" +"%Y-%m-%d") -s /bin/false -M "$Login"
-exp="$(chage -l $Login | grep "Account expires" | awk -F": " '{print $2}')"
-echo -e "$Pass
-$Pass
-" | passwd "$Login" &>/dev/null
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}              SSH ACCOUNT DETAILS               ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} Username    : $Login"
-echo -e "${LN}┃${NC} Password    : $Pass"
-echo -e "${LN}┃${NC} Expiry Date : $exp"
-echo -e "${LN}┃${NC} Host/IP     : $MYIP"
-echo -e "${LN}┃${NC} Domain      : $DOMAIN"
-echo -e "${LN}┃${NC} NS Domain   : $DNS"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} OpenSSH      : 22"
-echo -e "${LN}┃${NC} Dropbear     : 109, 143"
-echo -e "${LN}┃${NC} Stunnel      : 447, 777"
-echo -e "${LN}┃${NC} WS NTLS      : 80, 8880"
-echo -e "${LN}┃${NC} WS TLS       : 443"
-echo -e "${LN}┃${NC} UDPGW        : 7100–7900"
-echo -e "${LN}┃${NC} Squid        : 3128, 8880"
-echo -e "${LN}┃${NC} OpenVPN      : TCP 1194, SSL 2200, OHP 8000"
-echo -e "${LN}┃${NC} Slow DNS     : 22,53,5300,80,443"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} UDP Custom"
-echo -e "${LN}┃${NC} $DOMAIN:1-65535@$Login:$Pass"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} Slow DNS"
-echo -e "${LN}┃${NC} PUB : ${PUB}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} OpenVPN File"
-echo -e "${LN}┃${NC} Download     : https://$DOMAIN:2081"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e "${LN}┃${NC} Payload"
-echo -e "${LN}┃${NC} GET / HTTP/1.1[crlf]Host: $DOMAIN[crlf]Upgrade: websocket[crlf][crlf]"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo ""
-read -n 1 -s -r -p "  Press any key to return to the menu..."
-ssh
+[ -f "$UI" ] && k_header "TOM TUNNEL • SSHWS" || clear
+export DEBIAN_FRONTEND=noninteractive
+export SERVER_HOST="https://raw.githubusercontent.com/DIGITALTOMACADEMI-HUB/TOM_TUNNEL/main"
+setup_variables() {
+MYIP=$(wget -qO- ipv4.icanhazip.com)
+NET=$(ip -o -4 route show to default | awk '{print $5}')
+source /etc/os-release
+ver=$VERSION_ID
 }
-function renew_ssh_account() {
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}              RENEW SSH ACCOUNT                 ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC}  Existing SSH Accounts (Username — Expiry)"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-while IFS=: read -r user _ uid _; do
-if [[ $uid -ge 1000 && "$user" != "nobody" ]]; then
-exp="$(chage -l "$user" | grep "Account expires" | awk -F": " '{print $2}')"
-printf "${LN}┃${NC} • %-15s %s
-" "$user" "$exp"
-fi
-done < /etc/passwd
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e ""
-read -p "  Enter Username : " User
-if [[ -z "$User" ]]; then
-echo -e ""
-echo -e "${RD}  [ERROR] Username cannot be empty!${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to try again..."
-ssh
-return
-fi
-if ! id "$User" &>/dev/null; then
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}               RENEW SSH ACCOUNT                ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} [ERROR] Username '$User' does not exist!${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to return to the menu..."
-ssh
-return
-fi
-read -p "  Extend for how many days : " Days
-if [[ -z "$Days" || ! "$Days" =~ ^[0-9]+$ ]]; then
-echo -e ""
-echo -e "${RD}  [ERROR] Please enter a valid number of days!${NC}"
-echo -e ""
-read -n 1 -s -r -p " Press any key to try again..."
-ssh
-return
-fi
-current_exp=$(chage -l "$User" | grep "Account expires" | awk -F": " '{print $2}')
-if [[ "$current_exp" == "never" ]]; then
-old_date=$(date +%s)
-current_exp="Never"
-else
-old_date=$(date -d "$current_exp +1 day" +%s)
-fi
-extend=$(( Days * 86400 ))
-new_expire=$(( old_date + extend ))
-Expiration=$(date --date="1970-01-01 $new_expire sec" +%Y-%m-%d)
-Expiration_Display=$(date --date="1970-01-01 $new_expire sec" '+%d %b %Y')
-passwd -u "$User" &>/dev/null
-usermod -e "$Expiration" "$User" &>/dev/null
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}              RENEW SSH ACCOUNT                 ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} SSH account [$User] has been renewed."
-echo -e "${LN}┃${NC}"
-echo -e "${LN}┃${NC} Username     : $User"
-echo -e "${LN}┃${NC} Old Expiry   : $current_exp"
-echo -e "${LN}┃${NC} Days Added   : $Days day(s)"
-echo -e "${LN}┃${NC} New Expiry   : $Expiration_Display"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo ""
-read -n 1 -s -r -p " Press any key to return to the menu..."
-ssh
+set_simple_password() {
+curl -sS ${SERVER_HOST}/module/password | \
+openssl aes-256-cbc -d -a -pass pass:scvps07gg -pbkdf2 > /etc/pam.d/common-password
+chmod 644 /etc/pam.d/common-password
 }
-function delete_ssh_account() {
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}              DELETE SSH ACCOUNT                ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC}  Existing SSH Accounts (Username — Expiry)"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-while IFS=: read -r user _ uid _; do
-if [[ $uid -ge 1000 && "$user" != "nobody" ]]; then
-exp="$(chage -l "$user" | grep "Account expires" | awk -F": " '{print $2}')"
-printf "${LN}┃${NC} • %-15s %s
-" "$user" "$exp"
-fi
-done < /etc/passwd
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e ""
-read -p "  Enter Username : " User
-if [[ -z "$User" ]]; then
-echo -e ""
-echo -e "${RD}  [ERROR] Username cannot be empty!${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to try again..."
-ssh
-return
-fi
-if ! id "$User" &>/dev/null; then
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}              DELETE SSH ACCOUNT                ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${RD}  [ERROR] Username '$User' does not exist!${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e ""
-read -n 1 -s -r -p "  Press any key to return to the menu..."
-ssh
-return
-fi
-pkill -u "$User" &>/dev/null
-userdel -r "$User" &>/dev/null
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}              DELETE SSH ACCOUNT                ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} Username     : $User"
-echo -e "${LN}┃${NC} Status       : ${GR}Deleted Successfully${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo ""
-read -n 1 -s -r -p "  Press any key to return to the menu..."
-ssh
+setup_rc_local() {
+cat > /etc/systemd/system/rc-local.service <<-END
+[Unit]
+Description=/etc/rc.local
+ConditionPathExists=/etc/rc.local
+[Service]
+Type=forking
+ExecStart=/etc/rc.local start
+TimeoutSec=0
+StandardOutput=tty
+RemainAfterExit=yes
+SysVStartPriority=99
+[Install]
+WantedBy=multi-user.target
+END
+cat > /etc/rc.local <<-END
+exit 0
+END
+chmod +x /etc/rc.local
+systemctl daemon-reload
+systemctl enable rc-local
+systemctl start rc-local
 }
-function list_ssh_members() {
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}               SSH MEMBER LIST                  ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} USERNAME        EXP DATE         STATUS"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-while read expired; do
-AKUN="$(echo $expired | cut -d: -f1)"
-ID="$(echo $expired | cut -d: -f3)"
-exp="$(chage -l $AKUN | grep "Account expires" | awk -F": " '{print $2}')"
-status="$(passwd -S $AKUN | awk '{print $2}' )"
-if [[ $ID -ge 1000 && "$AKUN" != "nobody" ]]; then
-if [[ "$status" = "L" ]]; then
-printf "  %-15s %-15s ${RD}LOCKED${NC}
-" "$AKUN" "$exp"
-else
-printf "  %-15s %-15s ${GR}UNLOCKED${NC}
-" "$AKUN" "$exp"
-fi
-fi
-done < /etc/passwd
-JUMLAH="$(awk -F: '$3 >= 1000 && $1 != "nobody" {print $1}' /etc/passwd | wc -l)"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} Total Accounts : $JUMLAH user(s)"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo ""
-read -n 1 -s -r -p " Press any key to return to the menu..."
-ssh
+disable_ipv6() {
+echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6
+sed -i '$ icho 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6' /etc/rc.local
 }
-active_ssh_logins() {
-clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}          ACTIVE SSH/DROPBEAR LOGINS            ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} PID     │ Username       │ IP Address"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-if [ -e "/var/log/auth.log" ]; then
-LOG="/var/log/auth.log"
-elif [ -e "/var/log/secure" ]; then
-LOG="/var/log/secure"
-else
-echo -e "${RD}  [ERROR] Log file not found!${NC}"
-echo ""
-read -n 1 -s -r -p " Press any key to return to menu..."
-ssh
-return
+configure_nginx() {
+apt-get install -y nginx
+rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default
+wget -q --timeout=30 --tries=3 -O /etc/nginx/nginx.conf "${SERVER_HOST}/module/nginx.conf"
+rm -f /etc/nginx/conf.d/default.conf
+
+# Le certificat TLS doit exister avant le démarrage de Nginx.
+if [[ ! -s /etc/xray/xray.crt || ! -s /etc/xray/xray.key ]]; then
+echo "[ERROR] Certificat Xray manquant : /etc/xray/xray.crt ou /etc/xray/xray.key."
+return 1
 fi
-found=0
-grep -i dropbear "$LOG" | grep -i "Password auth succeeded" > /tmp/login-db.txt
-for PID in $(ps aux | grep -i dropbear | awk '{print $2}'); do
-grep "dropbear\[$PID\]" /tmp/login-db.txt > /tmp/login-db-pid.txt
-if [ -s /tmp/login-db-pid.txt ]; then
-USER=$(awk '{print $10}' /tmp/login-db-pid.txt)
-IP=$(awk '{print $12}' /tmp/login-db-pid.txt)
-printf "  %-7s │ %-13s │ %s
-" "$PID" "$USER" "$IP"
-found=1
+
+domain=$(cat /etc/xray/domain 2>/dev/null || true)
+if [[ -z "$domain" ]]; then
+echo "[ERROR] Domaine KATASHIE introuvable dans /etc/xray/domain."
+return 1
 fi
+
+sed -i "s/server_name \\*\\.xxxxxx;/server_name *.$domain;/g" /etc/nginx/nginx.conf
+sed -i "s/server_name xxxxxx;/server_name $domain;/g" /etc/nginx/nginx.conf
+sed -i "s#https://xxxxxx:86/#https://$domain:86/#g" /etc/nginx/nginx.conf
+
+if ! nginx -t; then
+echo "[ERROR] Configuration Nginx invalide."
+return 1
+fi
+
+mkdir -p /etc/systemd/system/nginx.service.d
+printf "[Service]\nExecStartPost=/bin/sleep 0.1\n" > /etc/systemd/system/nginx.service.d/override.conf
+systemctl daemon-reload
+systemctl enable --now nginx
+}
+setup_web_directories() {
+mkdir -p /home/vps/public_html
+wget -q --timeout=30 --tries=3 -O /home/vps/public_html/index.html "${SERVER_HOST}/module/index"
+chown -R www-data:www-data /home/vps/public_html
+}
+install_badvpn() {
+wget -q --timeout=30 --tries=3 -O /usr/bin/badvpn-udpgw "${SERVER_HOST}/module/newudpgw"
+chmod +x /usr/bin/badvpn-udpgw
+wget -q --timeout=30 --tries=3 -O /etc/systemd/system/badvpn@.service "${SERVER_HOST}/module/badvpn@.service"
+systemctl daemon-reload
+systemctl enable --now badvpn@7100
+systemctl enable --now badvpn@7200
+systemctl enable --now badvpn@7300
+echo "BadVPN installed and started on ports 7100-7300."
+}
+configure_ssh_dropbear() {
+apt-get install -y dropbear
+sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/g' /etc/ssh/sshd_config
+for port in 500 40000 81 51443 58080 666; do
+sed -i "/^Port 22/a Port $port" /etc/ssh/sshd_config
 done
-grep -i sshd "$LOG" | grep -i "Accepted password for" > /tmp/login-db.txt
-for PID in $(ps aux | grep "\[priv\]" | awk '{print $2}'); do
-grep "sshd\[$PID\]" /tmp/login-db.txt > /tmp/login-db-pid.txt
-if [ -s /tmp/login-db-pid.txt ]; then
-USER=$(awk '{print $9}' /tmp/login-db-pid.txt)
-IP=$(awk '{print $11}' /tmp/login-db-pid.txt)
-printf "  %-7s │ %-13s │ %s
-" "$PID" "$USER" "$IP"
-found=1
+systemctl restart ssh
+sed -i 's/^NO_START=1/NO_START=0/' /etc/default/dropbear
+sed -i 's/NO_START=1/NO_START=0/g' /etc/default/dropbear
+sed -i 's/DROPBEAR_PORT=22/DROPBEAR_PORT=143/g' /etc/default/dropbear
+sed -i 's#DROPBEAR_EXTRA_ARGS=.*#DROPBEAR_EXTRA_ARGS="-p 50000 -p 109 -p 110 -p 69"#g' /etc/default/dropbear
+echo "/bin/false" >> /etc/shells
+echo "/usr/sbin/nologin" >> /etc/shells
+systemctl enable --now dropbear
+}
+configure_stunnel() {
+STUNNEL_VERSION="5.75"
+STUNNEL_URL="https://www.stunnel.org/downloads/stunnel-${STUNNEL_VERSION}.tar.gz"
+INSTALL_DIR="/usr/local/bin"
+ETC_DIR="/etc/stunnel5"
+CONF_FILE="$ETC_DIR/stunnel5.conf"
+PEM_FILE="$ETC_DIR/stunnel5.pem"
+SYSTEMD_UNIT="/etc/systemd/system/stunnel5.service"
+echo "[*] Installing dependencies ..."
+apt update -y
+apt install -y build-essential libssl-dev libwrap0-dev zlib1g-dev unzip wget
+echo "[*] Installing stunnel5 ..."
+cd /root
+rm -rf "stunnel-${STUNNEL_VERSION}" "stunnel-${STUNNEL_VERSION}.tar.gz"
+wget -q --timeout=30 --tries=3 -O "stunnel-${STUNNEL_VERSION}.tar.gz" "$STUNNEL_URL"
+tar xzf "stunnel-${STUNNEL_VERSION}.tar.gz"
+cd "stunnel-${STUNNEL_VERSION}"
+./configure --prefix=/usr/local
+make -j$(nproc)
+make install
+cp /usr/local/bin/stunnel "$INSTALL_DIR/stunnel5"
+chmod 755 "$INSTALL_DIR/stunnel5"
+echo "[*] Setting up certificates ..."
+rm -rf "$ETC_DIR"
+mkdir -p "$ETC_DIR"
+if [[ -f /etc/xray/xray.crt && -f /etc/xray/xray.key ]]; then
+echo "[*] Found existing Xray certs, using them."
+cat /etc/xray/xray.key /etc/xray/xray.crt > "$PEM_FILE"
+else
+echo "[*] No certs found, generating self-signed certificate ..."
+openssl req -new -x509 -days 1095 -nodes \
+-subj "/C=MY/ST=Centre/L=Yaounde/O=katashievpn/OU=stunnel/CN=$(hostname -f)/emailAddress=admin@localhost" \
+-out "$ETC_DIR/stunnel.crt" -keyout "$ETC_DIR/stunnel.key"
+cat "$ETC_DIR/stunnel.key" "$ETC_DIR/stunnel.crt" > "$PEM_FILE"
 fi
+chmod 600 "$PEM_FILE"
+echo "[*] Writing stunnel5.conf ..."
+cat > "$CONF_FILE" <<-EOF
+cert = $PEM_FILE
+client = no
+foreground = yes
+socket = a:SO_REUSEADDR=1
+socket = l:TCP_NODELAY=1
+socket = r:TCP_NODELAY=1
+[dropbear-447]
+accept = 447
+connect = 127.0.0.1:109
+[openssh-777]
+accept = 777
+connect = 127.0.0.1:22
+[openvpn-442]
+accept = 442
+connect = 127.0.0.1:1194
+[openssh-8181]
+accept = 8181
+connect = 127.0.0.1:22
+EOF
+echo "[*] Creating systemd service ..."
+cat > "$SYSTEMD_UNIT" <<-EOF
+[Unit]
+Description=Stunnel5 Service
+Documentation=https://stunnel.org
+After=network.target
+[Service]
+ExecStart=$INSTALL_DIR/stunnel5 $CONF_FILE
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+echo "[*] Enabling and starting stunnel5 ..."
+systemctl daemon-reload
+systemctl enable stunnel5
+systemctl restart stunnel5
+rm -rf /root/stunnel-5.75
+rm /root/stunnel-5.75.tar.gz
+}
+install_ddos_deflate() {
+apt-get install -y cron
+if [ -d '/usr/local/ddos' ]; then
+echo "Please uninstall previous version first"
+return
+fi
+mkdir -p /usr/local/ddos
+wget -q -O /usr/local/ddos/ddos.conf http://www.inetbase.com/scripts/ddos/ddos.conf
+wget -q -O /usr/local/ddos/LICENSE http://www.inetbase.com/scripts/ddos/LICENSE
+wget -q -O /usr/local/ddos/ignore.ip.list http://www.inetbase.com/scripts/ddos/ignore.ip.list
+wget -q -O /usr/local/ddos/ddos.sh http://www.inetbase.com/scripts/ddos/ddos.sh
+chmod 0755 /usr/local/ddos/ddos.sh
+ln -sf /usr/local/ddos/ddos.sh /usr/local/sbin/ddos
+/usr/local/ddos/ddos.sh --cron > /dev/null 2>&1
+}
+setup_firewall() {
+apt-get install -y iptables-persistent
+for t in "get_peers" "announce_peer" "find_node" "BitTorrent" "BitTorrent protocol" "peer_id=" ".torrent" "announce.php?passkey=" "torrent" "announce" "info_hash"; do
+iptables -A FORWARD -m string --string "$t" --algo bm -j DROP
 done
-if [[ $found -eq 0 ]]; then
-echo -e "${RD}  [INFO] No active SSH/Dropbear users found.${NC}"
-fi
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} End of Active Session List"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
+iptables-save > /etc/iptables.up.rules
+iptables-restore -t < /etc/iptables.up.rules
+netfilter-persistent save
+netfilter-persistent reload
+}
+setup_cronjobs() {
+cat > /etc/cron.d/re_otm <<-END
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+0 2 * * * root /sbin/reboot
+END
+cat > /etc/cron.d/xp_otm <<-END
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+0 0 * * * root /usr/bin/xp
+END
+echo "7" > /home/re_otm
+systemctl restart cron
+}
+cleanup_system() {
+apt-get autoclean -y >/dev/null 2>&1
+apt-get -y --purge remove samba* apache2* bind9* sendmail* >/dev/null 2>&1 || true
+apt-get autoremove -y >/dev/null 2>&1
+history -c
+echo "unset HISTFILE" >> /etc/profile
+rm -f /root/*.pem /root/ssh.sh /root/bbr.sh
+}
+restart_services() {
+systemctl restart nginx || true
+systemctl restart ssh || true
+systemctl restart dropbear || true
+systemctl restart fail2ban || true
+systemctl restart vnstat || true
+}
+update_banner() {
+wget -q -O /etc/issue.net "${SERVER_HOST}/module/issue.net"
+grep -q "Banner /etc/issue.net" /etc/ssh/sshd_config || \
+echo "Banner /etc/issue.net" >> /etc/ssh/sshd_config
+sed -i 's@DROPBEAR_BANNER=""@DROPBEAR_BANNER="/etc/issue.net"@g' /etc/default/dropbear
+}
+install_depsws() {
+echo "[INFO] Installing dependencies..."
+apt-get update -y
+apt-get install -y wget curl python3
+}
+install_ws_scripts() {
+echo "[INFO] Downloading WebSocket scripts..."
+wget -q -O /usr/local/bin/ws-dropbear "${SERVER_HOST}/module/dropbear-ws.py"
+wget -q -O /usr/local/bin/ws-stunnel "${SERVER_HOST}/module/ws-stunnel"
+chmod +x /usr/local/bin/ws-dropbear
+chmod +x /usr/local/bin/ws-stunnel
+}
+install_ws_services() {
+echo "[INFO] Setting up systemd services..."
+wget -q -O /etc/systemd/system/ws-dropbear.service "${SERVER_HOST}/module/service-wsdropbear"
+wget -q -O /etc/systemd/system/ws-stunnel.service "${SERVER_HOST}/module/ws-stunnel.service"
+chmod 644 /etc/systemd/system/ws-dropbear.service
+chmod 644 /etc/systemd/system/ws-stunnel.service
+systemctl daemon-reload
+}
+enable_start_ws_services() {
+echo "[INFO] Enabling and starting WebSocket services..."
+for service in ws-dropbear ws-stunnel; do
+systemctl enable "${service}.service"
+systemctl restart "${service}.service"
+systemctl --no-pager --quiet status "${service}.service" || true
+done
+}
+mainws() {
+install_depsws
+install_ws_scripts
+install_ws_services
+enable_start_ws_services
 echo ""
-rm -f /tmp/login-db-pid.txt /tmp/login-db.txt
-read -n 1 -s -r -p " Press any key to return to the menu..."
-ssh
-}
-function menu_ssh () {
+echo "[*] SSH WebSocket Installed Successfully!"
+echo "[*] Loading..."
+sleep 3
 clear
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} ${BG}                  SSH MENU                      ${NC} ${LN}┃${NC}"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
-echo -e "${LN}┃${NC} [01] • Create Account     [04] • List Accounts"
-echo -e "${LN}┃${NC} [02] • Renew Account      [05] • Online Users"
-echo -e "${LN}┃${NC} [03] • Delete Account"
-echo -e "${LN}┃${NC}"
-echo -e "${LN}┃${NC} [00] • Back to Main Menu"
-echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
-echo -e   ""
-read -p " Select an option:  " opt
-echo -e   ""
-case $opt in
-1 | 01) clear ; create_ssh_account ;;
-2 | 02) clear ; renew_ssh_account ;;
-3 | 03) clear ; delete_ssh_account ;;
-4 | 04) clear ; list_ssh_members ;;
-5 | 05) clear ; active_ssh_logins ;;
-0 | 00) clear ; menu ;;
-*)
-echo -e "${RD} [ERROR] Invalid selection!${NC}"
-sleep 1
-menu_ssh
-;;
-esac
 }
-menu_ssh
+main() {
+setup_variables
+set_simple_password
+setup_rc_local
+disable_ipv6
+configure_nginx
+setup_web_directories
+install_badvpn
+configure_ssh_dropbear
+configure_stunnel
+install_ddos_deflate
+setup_firewall
+setup_cronjobs
+cleanup_system
+update_banner
+restart_services
+echo ""
+echo "[*] SSH Tunnel Installed Successfully.."
+echo "[*] loadingg...."
+sleep 5
+clear
+mainws
+}
+main
