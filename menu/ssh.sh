@@ -1,4 +1,5 @@
-clear
+UI="/usr/local/lib/katashie-ui.sh"; [ -f "$UI" ] && source "$UI"
+[ -f "$UI" ] && k_header "KATASHIE VPN • SSH" || clear
 export LN='[34m'
 export BG='[44m'
 export NC='[0m'
@@ -73,7 +74,7 @@ echo -e "${LN}┃${NC} Stunnel      : 447, 777"
 echo -e "${LN}┃${NC} WS NTLS      : 80, 8880"
 echo -e "${LN}┃${NC} WS TLS       : 443"
 echo -e "${LN}┃${NC} UDPGW        : 7100–7900"
-echo -e "${LN}┃${NC} Squid        : 3128"
+echo -e "${LN}┃${NC} Squid        : 3128, 8880"
 echo -e "${LN}┃${NC} OpenVPN      : TCP 1194, SSL 2200, OHP 8000"
 echo -e "${LN}┃${NC} Slow DNS     : 22,53,5300,80,443"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
