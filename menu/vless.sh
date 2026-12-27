@@ -1,10 +1,9 @@
-#!/bin/bash
 clear
-export LN='\e[34m'
-export BG='\e[44m'
-export NC='\e[0m'
-export GR='\e[32m'
-export RD='\e[31m'
+export LN='[34m'
+export BG='[44m'
+export NC='[0m'
+export GR='[32m'
+export RD='[31m'
 export DOMAIN=$(cat /etc/xray/domain)
 export MYIP=$(ip addr show eth0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1)
 function add_vless() {
@@ -52,6 +51,12 @@ vlesslink1="vless://${uuid}@${DOMAIN}:443?path=/vless&security=tls&encryption=no
 vlesslink2="vless://${uuid}@${DOMAIN}:80?path=/vless&encryption=none&type=ws#${user}"
 vlesslink3="vless://${uuid}@${DOMAIN}:443?mode=gun&security=tls&encryption=none&type=grpc&serviceName=vless-grpc#${user}"
 systemctl restart xray
+
+port=$(grep -oP '"port":\s*\K[0-9]+' /etc/nexus-tunnel-web/config.json 2>/dev/null || echo 2087)
+curl -s -X POST "http://127.0.0.1:$port/api/clients/sync" \
+     -H "Content-Type: application/json" \
+     -d '{"username":"'"$user"'", "protocol":"vless", "password":"", "expiry":"'"$exp"'", "uuid":"'"$uuid"'"}' > /dev/null 2>&1
+
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}              VLESS ACCOUNT DETAILS             ${NC} ${LN}┃${NC}"
@@ -84,7 +89,7 @@ echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} GRPC : "
 echo -e "${LN}┃${NC} ${vlesslink3}"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━🜲PPS_TECH━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
 read -n 1 -s -r -p " Press any key to return to the menu..."
 vless_menu
@@ -100,7 +105,7 @@ echo -e "${LN}┃${NC} ${BG}               RENEW VLESS ACCOUNT              ${NC
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo -e "${LN}┃${NC} ${RD}You have no existing clients!${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━🜲IMRAN_TECH━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
 read -n 1 -s -r -p " Press any key to return to the menu..."
 vless
@@ -115,7 +120,8 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Username        Expiry Date"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 grep -E "^#& " "/etc/xray/config.json" | awk '{print $2, $3}' | sort -u | while read -r user exp; do
-printf "${LN}┃${NC} %-18s %s\n" "$user" "$exp"
+printf "${LN}┃${NC} %-18s %s
+" "$user" "$exp"
 done
 echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} Press Enter to go back"
@@ -153,6 +159,12 @@ exp3=$(( exp2 + masaaktif ))
 exp4=$(date -d "$exp3 days" +"%Y-%m-%d")
 sed -i "/^#& $user /c\#& $user $exp4 $uuid" /etc/xray/config.json
 systemctl restart xray > /dev/null 2>&1
+
+port=$(grep -oP '"port":\s*\K[0-9]+' /etc/nexus-tunnel-web/config.json 2>/dev/null || echo 2087)
+curl -s -X POST "http://127.0.0.1:$port/api/clients/sync" \
+     -H "Content-Type: application/json" \
+     -d '{"username":"'"$user"'", "protocol":"vless", "password":"", "expiry":"'"$exp"'", "uuid":"'"$uuid"'"}' > /dev/null 2>&1
+
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}              VLESS ACCOUNT RENEWED             ${NC} ${LN}┃${NC}"
@@ -191,7 +203,8 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Username        Expiry Date"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 grep -E "^#& " "/etc/xray/config.json" | awk '{print $2, $3}' | sort -u | while read -r user exp; do
-printf "${LN}┃${NC} %-18s %s\n" "$user" "$exp"
+printf "${LN}┃${NC} %-18s %s
+" "$user" "$exp"
 done
 echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} Press Enter to go back"
@@ -213,6 +226,12 @@ fi
 uuid=$(grep -wE "^#& $duser" "/etc/xray/config.json" | cut -d ' ' -f 3 | sort | uniq)
 sed -i -e "/^#& $duser /d" -e "/\"email\": \"$duser\"/d" /etc/xray/config.json
 systemctl restart xray > /dev/null 2>&1
+
+port=$(grep -oP '"port":\s*\K[0-9]+' /etc/nexus-tunnel-web/config.json 2>/dev/null || echo 2087)
+curl -s -X POST "http://127.0.0.1:$port/api/clients/sync" \
+     -H "Content-Type: application/json" \
+     -d '{"username":"'"$user"'", "protocol":"vless", "password":"", "expiry":"'"$exp"'", "uuid":"'"$uuid"'"}' > /dev/null 2>&1
+
 clear
 echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓${NC}"
 echo -e "${LN}┃${NC} ${BG}             VLESS ACCOUNT DELETED              ${NC} ${LN}┃${NC}"
@@ -249,7 +268,8 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Username        Expiry Date"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 grep -E "^#& " "/etc/xray/config.json" | awk '{print $2, $3}' | sort -u | while read -r user exp; do
-printf "${LN}┃${NC} %-18s %s\n" "$user" "$exp"
+printf "${LN}┃${NC} %-18s %s
+" "$user" "$exp"
 done
 echo -e "${LN}┃${NC}"
 echo -e "${LN}┃${NC} Press Enter to go back"
@@ -310,7 +330,7 @@ for user in "${data[@]}"; do
 echo -n > /tmp/ipvless.txt
 data2=( $(netstat -anp | grep ESTABLISHED | grep tcp6 | grep xray | awk '{print $5}' | cut -d: -f1 | sort -u) )
 for ip in "${data2[@]}"; do
-match=$(grep -w "$user" /var/log/xray/access.log | awk '{print $3}' | cut -d: -f1 | grep -w "$ip" | sort -u)
+match=$(grep -w "email: $user" /var/log/xray/access.log | grep -oE "\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b" | grep -w "$ip" | sort -u | head -1)
 if [[ "$match" == "$ip" ]]; then
 echo "$match" >> /tmp/ipvless.txt
 else
@@ -359,7 +379,7 @@ echo -e "${LN}┃${NC} [03] • Delete Account"
 echo -e "${LN}┃${NC} "
 echo -e "${LN}┃${NC} [00] • Back to Main Menu"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
-echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
+echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
 read -p "  Select menu : " opt
 echo ""
@@ -378,4 +398,3 @@ vless_menu
 esac
 }
 vless_menu
-
