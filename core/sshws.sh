@@ -182,14 +182,13 @@ netfilter-persistent save
 netfilter-persistent reload
 }
 setup_cronjobs() {
-# Remove the legacy daily reboot job; it interrupts active SSH/VPN sessions.
 rm -f /etc/cron.d/re_otm
 cat > /etc/cron.d/xp_otm <<-END
 SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 0 0 * * * root /usr/bin/xp
 END
-rm -f /home/re_otm
+echo "7" > /home/re_otm
 systemctl restart cron
 }
 cleanup_system() {
