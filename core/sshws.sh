@@ -1,17 +1,20 @@
+#!/bin/bash
 UI="/usr/local/lib/katashie-ui.sh"; [ -f "$UI" ] && source "$UI"
 [ -f "$UI" ] && k_header "TOM TUNNEL • SSHWS" || clear
 export DEBIAN_FRONTEND=noninteractive
 export SERVER_HOST="https://raw.githubusercontent.com/DIGITALTOMACADEMI-HUB/TOM_TUNNEL/main"
+# Installe paquet par paquet : un paquet absent (Ubuntu 24/26) ne bloque plus les autres
+apt_safe() {
+    local p
+    for p in "$@"; do
+        apt-get install -y "$p" || echo "[WARN] Paquet ignoré : $p"
+    done
+}
 setup_variables() {
 MYIP=$(wget -qO- ipv4.icanhazip.com)
 NET=$(ip -o -4 route show to default | awk '{print $5}')
 source /etc/os-release
 ver=$VERSION_ID
-}
-set_simple_password() {
-curl -sS ${SERVER_HOST}/module/password | \
-openssl aes-256-cbc -d -a -pass pass:scvps07gg -pbkdf2 > /etc/pam.d/common-password
-chmod 644 /etc/pam.d/common-password
 }
 setup_rc_local() {
 cat > /etc/systemd/system/rc-local.service <<-END
@@ -38,7 +41,7 @@ systemctl start rc-local
 }
 disable_ipv6() {
 echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6
-sed -i '$ icho 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6' /etc/rc.local
+sed -i '/^exit 0/i echo 1 > /proc/sys/net/ipv6/conf/all/disable_ipv6' /etc/rc.local
 }
 configure_nginx() {
 apt-get install -y nginx
@@ -88,42 +91,54 @@ systemctl enable --now badvpn@7300
 echo "BadVPN installed and started on ports 7100-7300."
 }
 configure_ssh_dropbear() {
-apt-get install -y dropbear
-sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/g' /etc/ssh/sshd_config
-for port in 500 40000 81 51443 58080 666; do
-sed -i "/^Port 22/a Port $port" /etc/ssh/sshd_config
+apt-get install -y openssh-server dropbear
+# SSH : fichier prioritaire (lu avant les fichiers cloud-init)
+mkdir -p /etc/ssh/sshd_config.d /run/sshd
+grep -q '^Include /etc/ssh/sshd_config.d/' /etc/ssh/sshd_config || \
+sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
+sed -i -E 's/^[[:space:]]*Port[[:space:]]+[0-9]+/#&/' /etc/ssh/sshd_config
+{
+for port in 22 500 40000 81 51443 58080 666; do echo "Port $port"; done
+echo "PasswordAuthentication yes"
+echo "AllowTcpForwarding yes"
+echo "Banner /etc/issue.net"
+} > /etc/ssh/sshd_config.d/00-tomtunnel.conf
+# Ubuntu 24+ : ssh.socket ignore ces ports, on utilise le service classique
+systemctl disable --now ssh.socket 2>/dev/null || true
+rm -f /etc/systemd/system/ssh.service.d/00-socket.conf
+systemctl daemon-reload
+sshd -t && systemctl enable ssh && systemctl restart ssh
+# Dropbear : service explicite, indépendant du format de /etc/default/dropbear
+grep -qx /bin/false /etc/shells || echo /bin/false >> /etc/shells
+grep -qx /usr/sbin/nologin /etc/shells || echo /usr/sbin/nologin >> /etc/shells
+mkdir -p /etc/dropbear
+for t in rsa ecdsa ed25519; do
+[ -s "/etc/dropbear/dropbear_${t}_host_key" ] || dropbearkey -t "$t" -f "/etc/dropbear/dropbear_${t}_host_key"
 done
-systemctl restart ssh
-sed -i 's/^NO_START=1/NO_START=0/' /etc/default/dropbear
-sed -i 's/NO_START=1/NO_START=0/g' /etc/default/dropbear
-sed -i 's/DROPBEAR_PORT=22/DROPBEAR_PORT=143/g' /etc/default/dropbear
-sed -i 's#DROPBEAR_EXTRA_ARGS=.*#DROPBEAR_EXTRA_ARGS="-p 50000 -p 109 -p 110 -p 69"#g' /etc/default/dropbear
-echo "/bin/false" >> /etc/shells
-echo "/usr/sbin/nologin" >> /etc/shells
-systemctl enable --now dropbear
+touch /etc/issue.net
+cat > /etc/systemd/system/dropbear.service <<-EOF
+[Unit]
+Description=Dropbear SSH (TOM TUNNEL)
+After=network.target
+[Service]
+ExecStart=/usr/sbin/dropbear -F -p 143 -p 50000 -p 109 -p 110 -p 69 -b /etc/issue.net
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable dropbear
+systemctl restart dropbear
 }
 configure_stunnel() {
-STUNNEL_VERSION="5.75"
-STUNNEL_URL="https://www.stunnel.org/downloads/stunnel-${STUNNEL_VERSION}.tar.gz"
-INSTALL_DIR="/usr/local/bin"
+INSTALL_DIR="/usr/bin"
 ETC_DIR="/etc/stunnel5"
 CONF_FILE="$ETC_DIR/stunnel5.conf"
 PEM_FILE="$ETC_DIR/stunnel5.pem"
 SYSTEMD_UNIT="/etc/systemd/system/stunnel5.service"
-echo "[*] Installing dependencies ..."
-apt update -y
-apt install -y build-essential libssl-dev libwrap0-dev zlib1g-dev unzip wget
-echo "[*] Installing stunnel5 ..."
-cd /root
-rm -rf "stunnel-${STUNNEL_VERSION}" "stunnel-${STUNNEL_VERSION}.tar.gz"
-wget -q --timeout=30 --tries=3 -O "stunnel-${STUNNEL_VERSION}.tar.gz" "$STUNNEL_URL"
-tar xzf "stunnel-${STUNNEL_VERSION}.tar.gz"
-cd "stunnel-${STUNNEL_VERSION}"
-./configure --prefix=/usr/local
-make -j$(nproc)
-make install
-cp /usr/local/bin/stunnel "$INSTALL_DIR/stunnel5"
-chmod 755 "$INSTALL_DIR/stunnel5"
+apt-get update -y
+apt-get install -y stunnel4 openssl
 echo "[*] Setting up certificates ..."
 rm -rf "$ETC_DIR"
 mkdir -p "$ETC_DIR"
@@ -166,7 +181,7 @@ Description=Stunnel5 Service
 Documentation=https://stunnel.org
 After=network.target
 [Service]
-ExecStart=$INSTALL_DIR/stunnel5 $CONF_FILE
+ExecStart=$INSTALL_DIR/stunnel4 $CONF_FILE
 Restart=on-failure
 [Install]
 WantedBy=multi-user.target
@@ -175,23 +190,6 @@ echo "[*] Enabling and starting stunnel5 ..."
 systemctl daemon-reload
 systemctl enable stunnel5
 systemctl restart stunnel5
-rm -rf /root/stunnel-5.75
-rm /root/stunnel-5.75.tar.gz
-}
-install_ddos_deflate() {
-apt-get install -y cron
-if [ -d '/usr/local/ddos' ]; then
-echo "Please uninstall previous version first"
-return
-fi
-mkdir -p /usr/local/ddos
-wget -q -O /usr/local/ddos/ddos.conf http://www.inetbase.com/scripts/ddos/ddos.conf
-wget -q -O /usr/local/ddos/LICENSE http://www.inetbase.com/scripts/ddos/LICENSE
-wget -q -O /usr/local/ddos/ignore.ip.list http://www.inetbase.com/scripts/ddos/ignore.ip.list
-wget -q -O /usr/local/ddos/ddos.sh http://www.inetbase.com/scripts/ddos/ddos.sh
-chmod 0755 /usr/local/ddos/ddos.sh
-ln -sf /usr/local/ddos/ddos.sh /usr/local/sbin/ddos
-/usr/local/ddos/ddos.sh --cron > /dev/null 2>&1
 }
 setup_firewall() {
 apt-get install -y iptables-persistent
@@ -202,20 +200,6 @@ iptables-save > /etc/iptables.up.rules
 iptables-restore -t < /etc/iptables.up.rules
 netfilter-persistent save
 netfilter-persistent reload
-}
-setup_cronjobs() {
-cat > /etc/cron.d/re_otm <<-END
-SHELL=/bin/sh
-PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
-0 2 * * * root /sbin/reboot
-END
-cat > /etc/cron.d/xp_otm <<-END
-SHELL=/bin/sh
-PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
-0 0 * * * root /usr/bin/xp
-END
-echo "7" > /home/re_otm
-systemctl restart cron
 }
 cleanup_system() {
 apt-get autoclean -y >/dev/null 2>&1
@@ -231,12 +215,6 @@ systemctl restart ssh || true
 systemctl restart dropbear || true
 systemctl restart fail2ban || true
 systemctl restart vnstat || true
-}
-update_banner() {
-wget -q -O /etc/issue.net "${SERVER_HOST}/module/issue.net"
-grep -q "Banner /etc/issue.net" /etc/ssh/sshd_config || \
-echo "Banner /etc/issue.net" >> /etc/ssh/sshd_config
-sed -i 's@DROPBEAR_BANNER=""@DROPBEAR_BANNER="/etc/issue.net"@g' /etc/default/dropbear
 }
 install_depsws() {
 echo "[INFO] Installing dependencies..."
@@ -278,8 +256,9 @@ sleep 3
 clear
 }
 main() {
+rm -f /etc/cron.d/re_otm /etc/cron.d/xp_otm
+wget -q -O /etc/issue.net "${SERVER_HOST}/module/issue.net"
 setup_variables
-set_simple_password
 setup_rc_local
 disable_ipv6
 configure_nginx
@@ -287,11 +266,8 @@ setup_web_directories
 install_badvpn
 configure_ssh_dropbear
 configure_stunnel
-install_ddos_deflate
 setup_firewall
-setup_cronjobs
 cleanup_system
-update_banner
 restart_services
 echo ""
 echo "[*] SSH Tunnel Installed Successfully.."
