@@ -1,3 +1,4 @@
+#!/bin/bash
 clear
 export SERVER_HOST="https://raw.githubusercontent.com/DIGITALTOMACADEMI-HUB/TOM_TUNNEL/main"
 export DEBIAN_FRONTEND=noninteractive
@@ -10,7 +11,10 @@ packages=("$@")
 if [ ! -f /var/lib/apt/periodic/update-success-stamp ]; then
 apt-get update -y
 fi
-apt-get install -y "${packages[@]}"
+local p
+for p in "${packages[@]}"; do
+apt-get install -y "$p" || log "Paquet ignore : $p"
+done
 }
 crontab_append_root() {
 local entry="$1"
@@ -25,8 +29,7 @@ apt_install iptables iptables-persistent curl wget
 }
 setup_ntp_chrony() {
 log "Setting date/time and enabling chrony"
-apt_install ntpdate chrony
-ntpdate -u pool.ntp.org 2>/dev/null
+apt_install chrony
 if systemctl list-units --type=service --all | grep -q -E 'chrony|chronyd'; then
 if systemctl list-unit-files | grep -q '^chrony.service'; then
 systemctl enable --now chrony
@@ -80,7 +83,7 @@ log "Stopping nginx for standalone cert issuance"
 systemctl stop nginx 2>/dev/null
 systemctl stop xray 2>/dev/null
 mkdir /root/.acme.sh
-curl https://acme-install.netlify.app/acme.sh -o /root/.acme.sh/acme.sh
+curl https://raw.githubusercontent.com/acmesh-official/acme.sh/master/acme.sh -o /root/.acme.sh/acme.sh
 chmod +x /root/.acme.sh/acme.sh
 /root/.acme.sh/acme.sh --upgrade --auto-upgrade
 /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
