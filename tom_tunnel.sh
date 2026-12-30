@@ -164,9 +164,16 @@ update_system() {
     apt autoremove -y
 }
 
+# Installe paquet par paquet : un paquet absent (Ubuntu 24/26) ne bloque plus les autres
+apt_safe() {
+    local p
+    for p in "$@"; do
+        apt-get install -y "$p" || echo "[WARN] Paquet ignoré : $p"
+    done
+}
 install_packages() {
     echo "[INFO] Installing packages..."
-    apt-get install -y \
+    apt_safe \
     screen curl jq bzip2 gzip vnstat coreutils rsyslog iftop zip unzip git \
     apt-transport-https build-essential wget figlet ruby-full python3 make cmake \
     net-tools nano sed gnupg gnupg1 bc shc libxml-parser-perl neofetch lsof \
@@ -182,7 +189,7 @@ install_packages() {
 }
 
 run_scripts() {
-    scripts=("sshws.sh" "xray.sh" "vpn.sh" "websocket.sh" "setup_zivpn.sh" "setup_dns.sh" "setup_udp.sh" "validator.sh")
+    scripts=("sshws.sh" "xray.sh" "vpn.sh" "setup_zivpn.sh" "setup_dns.sh" "setup_udp.sh" "validator.sh")
     for script in "${scripts[@]}"; do
         url="${SERVER_HOST}/core/${script}"
         echo "[INFO] Downloading $script..."
