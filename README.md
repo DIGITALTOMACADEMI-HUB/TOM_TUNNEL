@@ -1,131 +1,101 @@
 # TOM_TUNNEL
-- TOM_TUNNEL — Free Script
-This script is provided free of charge and may be used without a license or domain/IP registration. It is intended for testing purposes only. The author and distributor accept no responsibility for losses, damages, or legal issues arising from its use. Use at your own risk.
 
-### TELEGRAM
-- https://t.me/tom_tunneltunnelpro
+Script d’installation automatique d’un serveur de tunneling : SSH, SSH WebSocket, Xray, OpenVPN et protocoles UDP.
 
-## Default Ports
+**Telegram :** https://t.me/tom_tunneltunnelpro
 
-| Service  | Transport |   TLS       |   NTLS      |
-|----------|-----------|-------------|-------------|
-| VLESS    | gRPC      | 443         | -           |
-| VLESS    | WebSocket | 443         | 80          |
-| VMESS    | gRPC      | 443         | -           |
-| VMESS    | WebSocket | 443         | 80          |
-| Trojan   | gRPC      | 443         | -           |
-| Trojan   | WebSocket | 443         | 80          |
-| SOCKS    | gRPC      | 443         | -           |
-| SOCKS    | WebSocket | 443         | 80          |
-| SSH      | WebSocket | 443         | 80          |
-| SQUID    | -         | 3128, 8080  | -           |
-| OpenVPN  | TCP/UDP   | 1194        | 2200        |
-| OHP      | TCP       | -           | 8000        |
-| ZIVPN    | UDP       | 5667        | 5667        |
-| SLDNS    | -         | ALL PORT    | ALL PORT    |
+## Prérequis
 
+- Un VPS **neuf**, architecture x86_64 (les VPS OpenVZ ne sont pas pris en charge)
+- Un accès **root**
+- Un nom de domaine dont l’enregistrement A pointe vers l’IP du VPS
+- Les ports nécessaires ouverts dans le pare-feu de l’hébergeur
 
-## Custom path or NO path info 
-- Allow configuration of custom paths or no path only for the following ports:
-  
-| Protocol | Type | Port |     Custom Path    |   Multi-Path Support   |
-| -------- | ---- | ---- | ------------------ | -----------------------|
-| VMESS    | TLS  | 2083 | / or `/<anytext>`  |  ✅ Yes `/<any>/<any>`   |
-| VMESS    | NTLS | 2082 | / or `/<anytext>`  |  ✅ Yes `/<any>/<any>`   |
-| VLESS    | TLS  | 2087 | / or `/<anytext>`  |  ✅ Yes `/<any>/<any>`   |
-| VLESS    | NTLS | 2086 | / or `/<anytext>`  |  ✅ Yes `/<any>/<any>`   |
-
-## Protocols & Multi-Path Support (WebSocket TLS & Non-TLS)
-
-| Protocol       | Example Path       | Port TLS/NTLS  |   Multi-Path Support    |
-|----------------|--------------------|----------------|-------------------------|
-| **VMess (WS)** |      `/vmess`      |   443/80       | ⚠️ Partial (some port) |
-| **VLESS (WS)** |      `/vless`      |   443/80       | ⚠️ Partial (some port) |
-| **Trojan (WS)**|      `/trws`       |   443/80       | ⚠️ Partial (some port) |
-| **Socks (WS)** |      `/ssws`       |   443/80       | ⚠️ Partial (some port) |
-| **SSH (WS)**   |      `/<anypath>`  |   443/80       | ✅ Yes                 |
-
-
-
-## Info:  
-- ✅ All working: The tunnel works fully without issues.  
-- ⚠️ Partial: Some features (e.g., SSH over WebSocket) may not work properly.  
-
-## Ubuntu:
-- 20 ✅ All working
-- 22 ✅ All working
-- 24 ⚠️ Partial (⚠️ SSH not working)
-
-## Debian:
-- 10 ✅ All working
-- 11 ✅ All working
-- 12 ⚠️ Partial (⚠️ SSH not working)
+> ⚠️ L’installation supprime `ufw`, Apache, Nginx et Dropbear existants, puis redémarre le serveur. Ne l’utilisez pas sur un serveur qui héberge autre chose.
 
 ## Installation
 
-🚀 Installation automatique
+```bash
+wget -O /root/tom_tunnel.sh https://raw.githubusercontent.com/DIGITALTOMACADEMI-HUB/TOM_TUNNEL/main/tom_tunnel.sh && bash /root/tom_tunnel.sh
+```
 
-<pre>
-<code>wget -O /root/tom_tunnel.sh https://raw.githubusercontent.com/DIGITALTOMACADEMI-HUB/TOM_TUNNEL/main/tom_tunnel.sh &amp;&amp; chmod +x /root/tom_tunnel.sh &amp;&amp; bash /root/tom_tunnel.sh</code>
-</pre>⚡ Installation rapide
+Après le redémarrage, ouvrez le menu avec :
 
-wget -qO- https://raw.githubusercontent.com/DIGITALTOMACADEMI-HUB/TOM_TUNNEL/main/tom_tunnel.sh | bash
-
-Après l'installation, utilisez la commande suivante pour ouvrir le menu :
-
+```bash
 menu
+```
 
-## TOM_TUNNEL Web Panel
+## Compatibilité
 
-The web panel provides a professional administration interface with:
-- **Super Admin** → creates Admins and Resellers, full control
-- **Admin** → manages resellers and their protocol quotas
-- **Reseller** → creates VPN accounts based on assigned bouquet (protocol quotas)
-- Server-side timestamps (no device-time manipulation)
-- JWT authentication with 24h sessions
+| Système | État |
+|---|---|
+| Ubuntu 20.04 / 22.04 | Pris en charge |
+| Ubuntu 24.04 / 26.04 | Adapté, à valider sur un VPS réel |
+| Debian | Accepté par l’installateur, à valider |
 
-To install the web panel, run the menu (`menu`) and select `[18] TOM_TUNNEL WEB`.
+## Ports
 
-### Known Bugs (will fix later, too lazy now 😅)
-- Active user count for Xray (VLESS, VMess, Trojan, SOCKS) not displayed correctly
-- Automatic deletion of expired accounts not working
- 
-## Changelog
+| Service | Ports |
+|---|---|
+| OpenSSH | 22, 81, 500, 666, 40000, 51443, 58080 |
+| Dropbear | 69, 109, 110, 143, 50000 |
+| SSH WebSocket | 80 (sans TLS), 443 (TLS), 8880 (direct, sans TLS) |
+| Stunnel vers Dropbear | 447 |
+| Stunnel vers OpenSSH | 777, 8181 |
+| Stunnel vers OpenVPN | 442 |
+| OpenVPN | 1194 (TCP), 2200 (UDP) |
+| OHP | 8000 |
+| Squid | 3128 |
+| BadVPN (UDPGW, local) | 7100, 7200, 7300 |
+| UDP Custom | 36712 |
+| ZIVPN | 5667 (et 6000-19999 redirigés) |
+| SlowDNS | 53 (redirigé vers 5300) |
 
-### 📅 [2025-09-03]
-- Initial script release
-  
-### 📅 [2025-09-04]
-- Added support for custom multipath
-- Fixed gRPC connection issues
-- Updated Nginx configuration (single file)
-- Fixed issue where user data could not be saved to JSON file
+## Xray (WebSocket)
 
-### 📅 [2025-09-06]  
-- Added automatic blocking of torrent sites (BitTorrent traffic, trackers, etc.)  
-- Added automatic blocking of adult (pornographic) sites  
-- Added ad-blocking functionality (ads, popups, tracking scripts)
+| Protocole | Chemin (80 / 443) | Ports dédiés sans TLS / TLS |
+|---|---|---|
+| VLESS | `/vless` | 2086 / 2087 |
+| VMess | `/vmess` | 2082 / 2083 |
+| Trojan | `/trws` | — |
+| Shadowsocks | `/ssws` | — |
 
-### 📅 [2025-09-10]  
-- Add new ports for VMESS & VLESS.
-- Support custom paths or no path for a specific port.
-- Remove NetGuard, Use Default host blocker
-- Remove Xray multi-path on ports 443 and 80
+## SSH WebSocket
 
-### 📅 2025-09-11
-- Added OpenVPN support (TCP / UDP / SSL)
-- Added Squid Proxy (3128 / 8080)
-- Added OHP (Open HTTP Puncher) over TCP
+Payload :
 
-### 📅 2025-09-12
-- Added support for ZIVPN panel
-- Added support for SlowDNS
+```
+GET / HTTP/1.1[crlf]Host: votre.domaine[crlf]Upgrade: websocket[crlf][crlf]
+```
 
-### 📅 2025-09-13
-- Fixed bug in SSH WebSocket
-- Fixed bug in SlowDNS
-- Added support for UDP Custom
-- Added auto delete expiry account
+L’en-tête `Upgrade: websocket` est nécessaire sur les ports 80 et 443.
 
-### 📅 2025-09-16
-- Updated from stunnel4 to stunnel5
+## Dépannage
+
+Vérifier les services :
+
+```bash
+systemctl status ssh dropbear nginx ws-stunnel ws-dropbear stunnel5 xray
+```
+
+Voir les erreurs d’un service :
+
+```bash
+journalctl -u ws-stunnel -n 50 --no-pager
+```
+
+Vérifier les ports ouverts :
+
+```bash
+ss -tulpn
+```
+
+## Sécurité
+
+- Utilisez des mots de passe forts : l’authentification SSH par mot de passe est activée.
+- Si le dépôt est public, régénérez les clés OpenVPN contenues dans `module/vpn.zip`.
+- L’installation télécharge des binaires tiers (Xray modifié, ZIVPN). Vérifiez que vous leur faites confiance.
+
+## Avertissement
+
+Script fourni gratuitement, sans garantie. Utilisez-le uniquement sur des serveurs et des réseaux où vous y êtes autorisé, dans le respect des lois de votre pays.
