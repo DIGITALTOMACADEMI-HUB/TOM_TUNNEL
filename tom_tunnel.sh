@@ -1,4 +1,10 @@
 #!/bin/bash
+# Installation sans fenêtres apt / needrestart
+export DEBIAN_FRONTEND=noninteractive
+if [ "$EUID" -eq 0 ]; then
+    mkdir -p /etc/needrestart/conf.d
+    printf '%s\n' "\$nrconf{restart} = 'l';" "\$nrconf{kernelhints} = -1;" > /etc/needrestart/conf.d/99-silence.conf
+fi
 clear
 export LN='\033[34m'
 export BG='\033[44m'
@@ -204,7 +210,7 @@ run_scripts() {
 }
 
 install_menu() {
-    for script in dns zivpn expiry domain iptools menu socks ssh status trojan vless vmess netguard port log tgbot uninstall update web fastdns; do
+    for script in dns zivpn expiry domain iptools menu socks ssh status trojan vless vmess port log tgbot uninstall update web fastdns; do
         wget -q -O "/usr/local/sbin/$script" "${SERVER_HOST}/menu/${script}.sh"
         chmod +x "/usr/local/sbin/$script"
     done
