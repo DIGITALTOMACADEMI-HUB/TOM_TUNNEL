@@ -58,7 +58,7 @@ echo -e "${LN}┏━━━━━━━━━━━━━━━━━━━━━
 echo -e "${LN}┃${NC} Domain has been set successfully!"
 echo -e "${LN}┃${NC} Current Domain: ${domain}"
 echo -e "${LN}┃${NC}                                                            "
-echo -e "${LN}┃${NC} AutoScript Xray by 🜲 DOTYWRT V1.0"
+echo -e "${LN}┃${NC} AutoScript Xray by 🜲 JOELTOM V1.0"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo -e "${LN}┃${NC} [01] • Change Domain   [02] • Renew Certificate"
 echo -e "${LN}┃${NC} "
