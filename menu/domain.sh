@@ -1,9 +1,9 @@
 clear
-export LN='[34m'
-export BG='[44m'
-export NC='[0m'
-export GR='[32m'
-export RD='[31m'
+export LN='�[34m'
+export BG='�[44m'
+export NC='�[0m'
+export GR='�[32m'
+export RD='�[31m'
 export DOMAIN=$(cat /etc/xray/domain)
 export MYIP=$(wget -qO- ipv4.icanhazip.com)
 function add_domain() {
@@ -106,7 +106,7 @@ fi
 alias acme.sh=~/.acme.sh/acme.sh
 /root/.acme.sh/acme.sh --upgrade --auto-upgrade
 /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
-/root/.acme.sh/acme.sh --issue -d "${domain}" --standalone --keylength ec-256
+/root/.acme.sh/acme.sh --issue -d "${domain}" --standalone --keylength ec-384
 /root/.acme.sh/acme.sh --install-cert -d "${domain}" --ecc \
 --fullchain-file /etc/xray/xray.crt \
 --key-file /etc/xray/xray.key
@@ -126,7 +126,7 @@ echo -e "${LN}┃${NC} Domain       : ${domain}"
 echo -e "${LN}┃${NC} Cert File    : /etc/xray/xray.crt"
 echo -e "${LN}┃${NC} Key File     : /etc/xray/xray.key"
 echo -e "${LN}┃${NC}                                                            "
-echo -e "${LN}┃${NC} AutoScript Xray by 🜲 DOTYWRT V1.0"
+echo -e "${LN}┃${NC} AutoScript Xray by 🜲 JOELTOM V1.0"
 echo -e "${LN}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛${NC}"
 echo -e "${LN}●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━●${NC}"
 echo ""
